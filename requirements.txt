@@ -1,0 +1,14 @@
+numpy
+opencv-python
+pillow
+huggingface_hub
+ultralytics
+manga-ocr
+easyocr
+sentencepiece
+pywebview
+python-docx
+reportlab
+rfdetr>=1.12.0
+safetensors
+wordninja

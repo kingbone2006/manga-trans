@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>MangaTrans</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#fff6f7;--line:#f3e4e6;--acc:#ee5a6c;--acc2:#f7a9b3;--tx:#454550;--mut:#9b9ba6;--w:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#2a2326;--line:#3d3135;--tx:#e8e3e5;--mut:#9a9096;--w:#211c1e}}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;height:100%;font:13px "Segoe UI",system-ui,sans-serif;color:var(--tx);background:var(--w);overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+#app{display:grid;height:100%;grid-template-columns:1fr;grid-template-rows:40px minmax(0,1fr);background:var(--bg)}
+#editorShell{display:grid;grid-template-columns:170px minmax(0,1fr) 300px;min-height:0;min-width:0}
+#editorShell>*{min-height:0}
+/* thanh cuon: mong, bo tron, khong mui ten; mo khi nghi, ro hon khi re chuot vao vung cuon, to + hong khi keo */
+:root{--sb0:rgba(120,110,116,.18);--sb:rgba(120,110,116,.42);--sb2:rgba(120,110,116,.68)}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--sb0:rgba(205,195,201,.12);--sb:rgba(205,195,201,.3);--sb2:rgba(205,195,201,.55)}}
+::-webkit-scrollbar{width:10px;height:10px;background:transparent}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--sb0);border:3px solid transparent;background-clip:padding-box;border-radius:8px;min-height:36px;min-width:36px}
+*:hover::-webkit-scrollbar-thumb{background:var(--sb);background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:var(--sb2);background-clip:padding-box;border-width:2px}
+::-webkit-scrollbar-thumb:active{background:var(--acc);background-clip:padding-box;border-width:2px}
+::-webkit-scrollbar-button{display:none;width:0;height:0}::-webkit-resizer{background:transparent}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--sb) transparent}}
+#homeScreen{display:none;min-height:0;min-width:0;grid-column:1;overflow:hidden;background:var(--w);color:var(--tx)}
+#app.home-mode #homeScreen{display:flex}
+#app.home-mode #editorShell{display:none}
+#app.home-mode #editorMenus,#app.home-mode .seg{display:none!important}
+#app.home-mode #menubar{background:var(--bg);border-bottom:1px solid var(--line);padding:0 18px}
+#app.home-mode #title{position:static;transform:none;margin-left:auto;margin-right:12px;max-width:none;font-size:11px;color:var(--mut);font-weight:500}
+.brand-lockup{display:flex;align-items:center;gap:9px;min-width:185px}
+.brand-mark{width:25px;height:25px;border-radius:7px;background:var(--acc);color:white;display:grid;place-items:center;font-size:14px;box-shadow:0 3px 8px rgba(238,90,108,.2)}
+.brand-copy{display:flex;flex-direction:column;line-height:1.15}
+.brand-copy strong{font-size:12px;letter-spacing:-.2px;color:var(--tx)}
+.brand-copy small{font-size:9px;color:var(--mut);margin-top:2px}
+#editorMenus{display:flex;align-items:center;gap:2px}
+
+#left,#center,#right{min-height:0}#right{overflow:hidden}#layers,#story{min-height:0}
+#menubar{grid-column:1;display:flex;align-items:center;gap:2px;padding:0 10px;position:relative}
+#menubar .logo{color:var(--acc);margin-right:10px;font-size:16px}
+.menu{padding:5px 9px;border-radius:6px;cursor:pointer}.menu:hover,.menu.open{background:rgba(238,90,108,.12)}
+#title{position:absolute;left:50%;transform:translateX(-50%);font-weight:600;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:20px;padding:2px;background:var(--w)}
+.seg button{border:0;background:none;padding:4px 14px;border-radius:16px;cursor:pointer;color:var(--mut)}.seg button.on{background:var(--acc);color:#fff}
+#drop{position:absolute;top:36px;background:var(--w);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:5px;min-width:224px;z-index:150}
+.menu-entry{position:relative;min-width:214px}.menu-entry>button{width:100%;border:0;background:transparent;color:var(--tx);padding:7px 10px;border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:24px;text-align:left;white-space:nowrap}.menu-entry>button:hover,.menu-entry.open>button{background:rgba(238,90,108,.12)}
+.menu-arrow{color:var(--mut);font-size:11px;margin-left:auto}.menu-divider{border:0;border-top:1px solid var(--line);margin:4px 0}
+.submenu{display:none;position:absolute;left:calc(100% - 1px);top:-5px;min-width:216px;padding:5px;background:var(--w);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.16);z-index:160}
+.menu-entry:hover>.submenu,.menu-entry.open>.submenu{display:block}
+.pg.multi{box-shadow:inset 3px 0 0 var(--acc);background:rgba(238,90,108,.10)}.pg.multi:after{content:'✓';position:absolute;right:5px;bottom:4px;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:white;font-size:10px;font-style:normal}.pg.on.multi{background:rgba(238,90,108,.2)}
+#left{padding:8px 8px;overflow-x:hidden;overflow-y:auto;position:relative}.hd{font-weight:600;padding:4px 4px 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.hd .badge{white-space:nowrap}
+.badge{background:var(--line);border-radius:10px;padding:0 7px;font-size:11px;color:var(--mut)}
+.pg{display:flex;gap:8px;align-items:center;padding:5px;border-radius:8px;cursor:pointer;margin-bottom:3px;position:relative}.pg:hover{background:rgba(238,90,108,.08)}.pg.on{background:rgba(238,90,108,.16)}
+.pg img{width:42px;height:56px;object-fit:cover;border-radius:4px;background:var(--line)}.pg .n{font-size:11px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.pg .ok{width:7px;height:7px;border-radius:50%;background:#43b581;position:absolute;right:6px;top:6px}
+#empty{position:absolute;inset:auto 0 30% 0;text-align:center;padding:0 10px;color:var(--mut);font-size:12px;line-height:1.5}
+#empty b{display:block;color:var(--tx);margin-bottom:6px;font-weight:600}
+.btn{border:1px solid var(--line);background:var(--w);border-radius:18px;padding:6px 14px;cursor:pointer;margin-top:10px}.btn:hover{border-color:var(--acc2)}
+.primary{background:var(--acc);color:#fff;border-color:var(--acc)}.primary:disabled{opacity:.5;cursor:default}
+#center{background:var(--w);border-radius:14px 0 0 0;position:relative;display:grid;grid-template-rows:40px 1fr 24px;border-left:1px solid var(--line);border-top:1px solid var(--line);min-width:0}
+#topbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--line)}
+#modelBtn,#fontBtn{border:1px solid var(--line);background:var(--w);border-radius:18px;padding:5px 12px;cursor:pointer;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#topbar .primary{border-radius:18px;padding:5px 16px;cursor:pointer;border:0}
+#viewport{position:relative;overflow:hidden;background:var(--w);touch-action:none}
+#ttb{position:absolute;z-index:40;background:var(--w);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:7px;display:flex;flex-direction:column;gap:6px;font-size:12px;user-select:none}
+#ttb[hidden]{display:none}#ttb .tr{display:flex;align-items:center;gap:5px}
+#ttb select{width:190px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--w);resize:none}
+#ttb .tn{display:flex;align-items:center;gap:3px;border:1px solid var(--line);border-radius:8px;padding:0 4px;color:var(--mu,#888)}
+#ttb .tn input{width:46px;border:0;background:transparent;padding:4px 2px;text-align:right;color:inherit;outline:0}
+#ttb button{min-width:28px;height:28px;border:1px solid var(--line);background:var(--w);border-radius:8px;cursor:pointer;padding:0 6px}
+#ttb button:hover{border-color:var(--acc2)}#ttb button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#ttb .sep{width:1px;height:20px;background:var(--line);margin:0 2px}#ttb input[type=color]{width:28px;height:28px;padding:1px;border:1px solid var(--line);border-radius:8px;background:var(--w);cursor:pointer}
+#stage{user-select:none;-webkit-user-select:none;position:absolute;left:0;top:0;transform-origin:0 0;box-shadow:0 2px 14px rgba(0,0,0,.18)}#img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+.box{position:absolute;box-shadow:0 0 0 calc(2px/var(--z,1)) #35c46a;cursor:move}.box.sel{box-shadow:0 0 0 calc(3px/var(--z,1)) var(--acc);background:rgba(238,90,108,.1)}
+.box .lb{position:absolute;left:0;top:0;transform-origin:0 100%;transform:translateY(-100%) scale(calc(1/var(--z,1)));background:var(--acc);color:#fff;font-size:11px;padding:1px 5px;border-radius:4px 4px 0 0}
+.box .rz{position:absolute;width:calc(22px/var(--z,1));height:calc(22px/var(--z,1));z-index:3}
+.box .rz.tl{left:calc(-22px/var(--z,1));top:calc(-22px/var(--z,1))}.box .rz.tr{right:calc(-22px/var(--z,1));top:calc(-22px/var(--z,1))}
+.box .rz.br{right:calc(-22px/var(--z,1));bottom:calc(-22px/var(--z,1))}.box .rz.bl{left:calc(-22px/var(--z,1));bottom:calc(-22px/var(--z,1))}
+#rpv{position:absolute;pointer-events:none;transform-origin:50% 50%;max-width:none;user-select:none;-webkit-user-drag:none}
+#rbadge{position:absolute;z-index:45;pointer-events:none;background:var(--acc);color:#fff;font-size:12px;padding:2px 8px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.box .rs{position:absolute;right:0;bottom:0;width:calc(14px/var(--z,1));height:calc(14px/var(--z,1));background:var(--acc);cursor:nwse-resize}
+#hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);pointer-events:none}
+#tools{position:absolute;left:12px;top:52px;background:var(--w);border:1px solid var(--line);border-radius:22px;padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 4px 16px rgba(0,0,0,.08);z-index:5}
+#tools button{width:32px;height:32px;border:0;background:none;border-radius:50%;cursor:pointer;color:var(--mut);display:flex;align-items:center;justify-content:center;font-size:17px}
+#tools button:hover{background:rgba(238,90,108,.1)}#tools button.on{background:rgba(238,90,108,.16);color:var(--acc)}#tools hr{border:0;border-top:1px solid var(--line);width:70%;margin:2px auto}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#status{display:flex;justify-content:space-between;padding:3px 12px;font-size:11px;color:var(--mut);border-top:1px solid var(--line)}
+#right{display:flex;flex-direction:column;min-width:0;background:var(--w);border-left:1px solid var(--line);border-top:1px solid var(--line)}
+.tabs{display:flex;gap:4px;padding:0 10px;border-bottom:1px solid var(--line);height:40px;align-items:flex-end}
+.tabs button{border:0;background:none;padding:8px 10px;cursor:pointer;color:var(--mut);border-bottom:2px solid transparent}.tabs button.on{color:var(--acc);border-color:var(--acc)}
+#layers,#story{overflow:auto;padding:10px;flex:1}
+.card{border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px;background:var(--w)}.card.sel{border-color:var(--acc);box-shadow:0 0 0 2px rgba(238,90,108,.15)}
+.card .t{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-weight:600;color:var(--mut);font-size:11px}.card .t span{flex:1}
+.card .t button{border:0;background:none;cursor:pointer;color:var(--mut);padding:2px 5px;border-radius:5px}.card .t button:hover{background:rgba(238,90,108,.12);color:var(--acc)}
+textarea,input[type=text],input[type=password],select{width:100%;border:1px solid var(--line);border-radius:7px;padding:5px 7px;background:var(--w);resize:vertical}
+textarea{min-height:44px;margin-bottom:4px}.mut{color:var(--mut);text-align:center;padding:20px 8px;font-size:12px}
+#story p{margin:0 0 8px;padding:8px;border-radius:8px;background:var(--bg)}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:100}#modal.show{display:flex}
+#dlg{background:var(--w);border-radius:14px;width:560px;max-width:94vw;max-height:90vh;overflow:auto;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+#dlg h3{margin:0 0 10px}#dlg h4{margin:14px 0 6px;color:var(--acc)}#dlg label{display:block;margin:7px 0 3px;color:var(--mut);font-size:12px}
+#dlg .row{display:flex;gap:8px}#dlg .row>*{flex:1}#dlg .small{font-size:11px;color:var(--mut);margin-top:3px;line-height:1.4}
+#dlg pre{background:var(--bg);padding:8px;border-radius:8px;white-space:pre-wrap;font-size:11px;max-height:160px;overflow:auto}
+#prog{display:flex;align-items:center;gap:8px}#prog i{display:block;width:160px;height:6px;background:var(--line);border-radius:3px;overflow:hidden}#prog b{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.frow{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent}.frow:hover{background:rgba(238,90,108,.08)}.frow.on{border-color:var(--acc);background:rgba(238,90,108,.12)}
+.frow img{height:30px;background:#fff;border-radius:4px}.frow span{font-size:11px;color:var(--mut)}#fList{max-height:50vh;overflow:auto;margin-top:8px}
+#toast{position:fixed;bottom:34px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:8px 16px;border-radius:20px;display:none;z-index:200;max-width:70vw;white-space:pre-wrap;font-size:12px}#toast.err{background:#c0392b}
+
+/* ---------- MangaTrans Home dashboard: shared workspace theme ---------- */
+.home-rail{width:88px;flex:0 0 88px;background:var(--bg);border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;padding:12px 7px}
+.home-rail-group{display:flex;flex-direction:column;gap:4px}
+.home-nav{border:1px solid transparent;background:transparent;color:var(--mut);border-radius:9px;min-height:61px;padding:9px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-size:10px;transition:all .15s ease}
+.home-nav svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.home-nav:hover{background:rgba(238,90,108,.10);color:var(--tx)}
+.home-nav.active{background:rgba(238,90,108,.16);border-color:var(--line);color:var(--acc);font-weight:600}
+.home-nav:focus-visible,.home-action:focus-visible,.home-tab:focus-visible,.tpl-card:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.home-rail-bottom{border-top:1px solid var(--line);padding-top:8px}
+.home-content{flex:1;min-width:0;overflow:auto;padding:34px clamp(22px,5vw,68px) 42px;background:var(--w)}
+.home-inner{width:100%;max-width:1120px;margin:0 auto}
+.home-greeting{font-size:25px;font-weight:650;letter-spacing:-.8px;color:var(--tx);margin:0 0 5px}
+.home-subtitle{font-size:12px;color:var(--mut);margin-bottom:27px}
+.home-section{padding-bottom:24px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.home-section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.home-section-title{font-size:13px;font-weight:650;color:var(--tx)}
+.home-section-note{font-size:10px;color:var(--mut)}
+.home-templates{display:flex;align-items:flex-start;gap:18px;overflow-x:auto;padding:2px 2px 9px}
+.tpl-card{width:112px;flex:0 0 112px;text-align:left;border:0;background:transparent;padding:0;cursor:pointer;color:var(--tx)}
+.tpl-thumb{width:112px;height:138px;border:1px solid var(--line);border-radius:9px;background:var(--bg);display:flex;align-items:center;justify-content:center;margin-bottom:9px;transition:all .18s ease;overflow:hidden;position:relative}
+.tpl-card:hover .tpl-thumb{border-color:var(--acc);box-shadow:0 8px 20px -6px rgba(0,0,0,.28);transform:translateY(-2px)}
+.tpl-card-name{display:block;font-size:11px;line-height:1.35;font-weight:550;color:var(--tx)}
+.tpl-card-desc{display:block;font-size:9px;line-height:1.4;color:var(--mut);margin-top:3px}
+.tpl-plus{font-size:27px;font-weight:300;color:var(--acc)}
+.tpl-lines{width:72px;display:flex;flex-direction:column;gap:8px}
+.tpl-lines i{height:5px;border-radius:5px;background:var(--line);display:block}
+.tpl-lines i:nth-child(2){width:80%}.tpl-lines i:nth-child(3){width:58%}
+.tpl-tag{position:absolute;left:10px;bottom:10px;font-size:9px;font-weight:650;padding:4px 6px;border-radius:5px;background:rgba(238,90,108,.12);color:var(--acc)}
+.tpl-tag.indigo,.tpl-tag.green{background:rgba(238,90,108,.12);color:var(--acc)}
+.tpl-folder{width:39px;height:39px;border-radius:50%;display:grid;place-items:center;background:rgba(238,90,108,.12);color:var(--acc)}
+.tpl-folder svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8}
+.home-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:-7px 0 24px}
+.home-stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.home-stat-label{font-size:10px;color:var(--mut)}
+.home-stat-value{font-size:19px;font-weight:650;color:var(--tx);margin-top:3px;font-variant-numeric:tabular-nums}
+.home-tools{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:15px;flex-wrap:wrap}
+.home-search-wrap{position:relative;width:min(360px,100%)}
+.home-search-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:14px;pointer-events:none}
+#homeSearch{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--tx);border-radius:7px;padding:8px 11px 8px 32px;font-size:11px;outline:none}
+#homeSearch:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(238,90,108,.14)}
+.home-tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:0}
+.home-tab{border:0;border-bottom:2px solid transparent;background:transparent;padding:0 0 9px;color:var(--mut);font-size:11px;cursor:pointer}
+.home-tab:hover{color:var(--tx)}.home-tab.active{color:var(--acc);border-bottom-color:var(--acc);font-weight:650}
+.home-table-head,.home-project-row{display:grid;grid-template-columns:minmax(0,1fr) 150px 80px;align-items:center;gap:12px}
+.home-table-head{padding:10px 12px 8px;color:var(--mut);font-size:10px;font-weight:550}
+.home-project-row{padding:11px 12px;border-top:1px solid var(--line);min-height:57px;cursor:pointer;transition:background .12s ease}
+.home-project-row:hover{background:rgba(238,90,108,.07)}
+.home-project-main{display:flex;align-items:center;gap:11px;min-width:0}
+.home-project-icon{width:33px;height:33px;flex:0 0 33px;border-radius:8px;display:grid;place-items:center;background:rgba(238,90,108,.12);color:var(--acc)}
+.home-project-icon svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8}
+.home-project-name{font-size:11px;font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-project-path{font-size:9px;color:var(--mut);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-project-meta{font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-project-actions{display:flex;justify-content:flex-end;gap:3px;opacity:.35;transition:opacity .12s ease}
+.home-project-row:hover .home-project-actions{opacity:1}
+.home-project-actions button{width:25px;height:25px;border:0;border-radius:6px;background:transparent;color:var(--mut);cursor:pointer}
+.home-project-actions button:hover{background:rgba(238,90,108,.12);color:var(--acc)}
+.home-project-actions svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
+.home-empty{padding:38px 12px;text-align:center;color:var(--mut);font-size:11px;border-top:1px solid var(--line)}
+.home-empty strong{display:block;color:var(--tx);font-size:12px;margin-bottom:6px}
+.home-primary{border:0;border-radius:7px;background:var(--acc);color:white;padding:8px 13px;font-size:10px;font-weight:600;cursor:pointer;box-shadow:0 4px 12px rgba(238,90,108,.16)}
+.home-primary:hover{filter:brightness(1.08);box-shadow:0 6px 16px rgba(238,90,108,.22)}
+.home-secondary{border:1px solid var(--line);border-radius:7px;background:var(--w);color:var(--mut);padding:7px 12px;font-size:10px;cursor:pointer}
+.home-secondary:hover{background:var(--bg);color:var(--tx)}
+#dlg .project-form-note{font-size:11px;color:var(--mut);line-height:1.55;margin-top:-3px}
+@media(max-width:900px){#editorShell{grid-template-columns:145px minmax(0,1fr) 260px}.home-content{padding:26px 24px}}
+@media(max-width:700px){.home-rail{width:64px;flex-basis:64px}.home-content{padding:22px 16px}.home-table-head,.home-project-row{grid-template-columns:minmax(0,1fr) 92px}.home-table-head> :last-child,.home-project-actions{display:none}.home-stats{gap:6px}.home-stat{padding:9px}.home-stat-value{font-size:16px}.tpl-card{width:102px;flex-basis:102px}.tpl-thumb{width:102px;height:126px}}
+
+
+/* ---------- settings page ---------- */
+#setpage{position:fixed;left:0;right:0;top:40px;bottom:0;z-index:80;display:flex;background:var(--w);color:var(--tx)}
+.sp-side{width:250px;flex:0 0 250px;background:var(--bg);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:3px;overflow:auto}
+.sp-back,.sp-nav{display:flex;align-items:center;gap:12px;border:0;background:none;padding:10px;border-radius:9px;cursor:pointer;text-align:left;color:var(--tx);font-size:13px}
+.sp-back{margin-bottom:16px}.sp-back:hover,.sp-nav:hover{background:rgba(238,90,108,.1)}
+.sp-back i,.sp-nav i{font-style:normal;width:18px;text-align:center;color:var(--mut)}
+.sp-nav.on{background:rgba(238,90,108,.16);color:var(--acc)}.sp-nav.on i{color:var(--acc)}
+.sp-cap{font-size:11px;letter-spacing:.08em;color:var(--mut);font-weight:600;padding:0 10px 8px}
+.sp-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.sp-head{height:52px;flex:0 0 52px;display:flex;align-items:center;padding:0 28px;border-bottom:1px solid var(--line)}
+.sp-head b{font-size:14px}.sp-act{margin-left:auto;display:flex;gap:8px}.sp-act .btn{margin:0;padding:5px 16px}
+.sp-scroll{flex:1;overflow:auto;padding:36px 24px 90px}
+.sp-col{max-width:780px;margin:0 auto}
+.sp-col h1{font-size:22px;margin:0 0 6px}.sp-sub{color:var(--mut);margin:0 0 8px}
+.sp-col section h2{font-size:13px;margin:28px 0 2px}.sp-sub2{font-size:11px;color:var(--mut);margin:0 0 10px;line-height:1.4}
+.sp-card{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:10px}
+.sp-in{margin-top:-1px;padding:0 20px}
+.sp-row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:14px 0;border-top:1px solid var(--line)}
+.sp-l{flex:1;min-width:0}.sp-l b{display:block;font-weight:600}.sp-l small{display:block;font-size:11px;color:var(--mut);margin-top:3px;line-height:1.4}
+.sp-c{flex:0 0 400px;max-width:52%}
+.sp-c input[type=text],.sp-c input[type=password],.sp-c select{padding:8px 12px;border-radius:9px}
+.sp-c .btn{margin:0}
+.sp-file{display:flex;gap:8px}.sp-file .btn{flex:0 0 auto;white-space:nowrap;padding:6px 12px}
+.sp-note{padding:12px 0;border-top:1px solid var(--line);font-size:12px;color:var(--mut);line-height:1.5}
+#oManga,#oGg,#oVlm,#tGg,#tLlm,#tGc,#tHf{display:contents}
+.sp-row.top{align-items:flex-start}.sp-c textarea{padding:8px 12px;border-radius:9px;min-height:120px;resize:vertical}
+#setpage pre{background:var(--bg);padding:10px;border-radius:10px;white-space:pre-wrap;font-size:11px;max-height:200px;overflow:auto;margin:0 0 14px}
+.sp-sw{position:relative;display:inline-block;width:38px;height:22px}
+.sp-sw input{position:absolute;opacity:0;width:0;height:0}
+.sp-sw span{position:absolute;inset:0;background:var(--line);border-radius:22px;transition:.15s;cursor:pointer}
+.sp-sw span:before{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sp-sw input:checked+span{background:var(--acc)}.sp-sw input:checked+span:before{transform:translateX(16px)}
+@media(max-width:820px){.sp-side{width:64px;flex-basis:64px}.sp-nav span,.sp-back span,.sp-cap{display:none}.sp-row{flex-direction:column;align-items:stretch;gap:8px}.sp-c{flex:auto;max-width:none}}
+
+/* ---------- run options popover ---------- */
+#runOpt{border:1px solid var(--line);background:var(--w);border-radius:18px;padding:5px 12px;cursor:pointer;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#runOpt.mod{border-color:var(--acc);color:var(--acc)}
+#runPop{position:fixed;z-index:120;width:340px;background:var(--w);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:6px}
+.ro-row{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;cursor:pointer}
+.ro-row:hover,.ro-row.open{background:rgba(238,90,108,.1)}
+.ro-row>span{font-weight:600}.ro-row>em{margin-left:auto;font-style:normal;color:var(--mut);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ro-row>i{font-style:normal;color:var(--mut)}
+.ro-fly{position:absolute;right:calc(100% + 8px);top:-6px;width:270px;background:var(--w);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:6px;cursor:default;color:var(--tx)}
+.ro-opt{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;background:none;border-radius:8px;cursor:pointer;text-align:left;color:var(--tx)}
+.ro-opt:hover{background:rgba(238,90,108,.1)}.ro-opt .ck{width:16px;color:var(--acc);font-weight:400;text-align:center}
+.ro-opt input{accent-color:var(--acc);margin:0 2px 0 0}
+.ro-sep{border-top:1px solid var(--line);margin:6px 4px}
+.ro-chips{display:flex;gap:6px;flex-wrap:wrap;padding:6px 8px 2px}.ro-chips .btn{margin:0;padding:3px 10px;font-size:12px}
+.ro-note{font-size:11px;color:var(--mut);line-height:1.4;padding:6px 10px 4px}
+</style></head><body>
+<div id="app">
+ <header id="menubar">
+  <div class="brand-lockup"><span class="brand-mark">◉</span><span class="brand-copy"><strong>MangaTrans</strong><small>Dịch truyện tranh bằng AI</small></span></div>
+  <div id="editorMenus"><div class="menu" data-m="file">Tệp</div><div class="menu" data-m="edit">Chỉnh sửa</div><div class="menu" data-m="view">Xem</div><div class="menu" data-m="help">Trợ giúp</div></div>
+  <div id="title">Local Workspace</div>
+  <div class="seg"><button id="mRead">Đọc</button><button id="mEdit" class="on">Sửa</button></div>
+ </header>
+ <section id="homeScreen" aria-label="MangaTrans Home">
+  <aside class="home-rail">
+   <div class="home-rail-group">
+    <button class="home-nav active" id="homeNavHome" type="button"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+    <button class="home-nav" id="homeNavNew" type="button"><svg viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M13 2v7h7M12 12v6m-3-3h6"/></svg><span>New</span></button>
+    <button class="home-nav" id="homeNavOpen" type="button"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10h18"/></svg><span>Open</span></button>
+   </div>
+   <div class="home-rail-bottom"><button class="home-nav" id="homeNavSettings" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.827 2.37 2.37a1.724 1.724 0 0 0 1.065 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.827 3.31-2.37 2.37a1.724 1.724 0 0 0-2.573 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.827-2.37-2.37a1.724 1.724 0 0 0-1.065-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.827-3.31 2.37-2.37.996.607 2.278.11 2.573-1.065z"/><circle cx="12" cy="12" r="3"/></svg><span>Options</span></button></div>
+  </aside>
+  <main class="home-content"><div class="home-inner">
+   <h1 class="home-greeting" id="homeGreeting">Chào mừng trở lại</h1>
+   <div class="home-subtitle">Không gian làm việc dịch truyện tranh của bạn.</div>
+   <div class="home-stats">
+    <div class="home-stat"><div class="home-stat-label">Dự án gần đây</div><div class="home-stat-value" id="homeStatProjects">0</div></div>
+    <div class="home-stat"><div class="home-stat-label">Trang trong workspace</div><div class="home-stat-value" id="homeStatPages">0</div></div>
+    <div class="home-stat"><div class="home-stat-label">Trang đã dịch</div><div class="home-stat-value" id="homeStatDone">0</div></div>
+   </div>
+   <section class="home-section">
+    <div class="home-section-head"><span class="home-section-title">Tạo mới</span><span class="home-section-note">Chọn loại workspace để bắt đầu</span></div>
+    <div class="home-templates">
+     <button class="tpl-card" id="tplBlank" type="button"><span class="tpl-thumb"><span class="tpl-plus">＋</span></span><span class="tpl-card-name">Workspace trống</span><span class="tpl-card-desc">Bắt đầu từ đầu</span></button>
+     <button class="tpl-card" id="tplManga" type="button"><span class="tpl-thumb"><span class="tpl-lines"><i></i><i></i><i></i></span><span class="tpl-tag">JP → VI</span></span><span class="tpl-card-name">Manga Chapter</span><span class="tpl-card-desc">Truyện Nhật Bản</span></button>
+     <button class="tpl-card" id="tplWebtoon" type="button"><span class="tpl-thumb"><span class="tpl-lines"><i></i><i></i><i></i></span><span class="tpl-tag indigo">KR → VI</span></span><span class="tpl-card-name">Webtoon Vertical</span><span class="tpl-card-desc">Truyện Hàn Quốc</span></button>
+     <button class="tpl-card" id="tplManhua" type="button"><span class="tpl-thumb"><span class="tpl-lines"><i></i><i></i><i></i></span><span class="tpl-tag green">CN → VI</span></span><span class="tpl-card-name">Manhua Chapter</span><span class="tpl-card-desc">Truyện Trung Quốc</span></button>
+     <button class="tpl-card" id="tplImport" type="button"><span class="tpl-thumb" style="border-style:dashed;flex-direction:column;gap:9px"><span class="tpl-folder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v6m-3-3h6"/></svg></span><span style="font-size:9px;color:var(--mut)">Chọn thư mục ảnh</span></span><span class="tpl-card-name">Import từ máy</span><span class="tpl-card-desc">Nạp ảnh hoặc thư mục</span></button>
+    </div>
+   </section>
+   <section>
+    <div class="home-tools"><div class="home-section-title">Dự án</div><div class="home-search-wrap"><span class="home-search-icon">⌕</span><input id="homeSearch" type="search" placeholder="Tìm dự án gần đây…" autocomplete="off"></div></div>
+    <div class="home-tabs"><button class="home-tab active" id="homeTabRecent" type="button">Gần đây</button><button class="home-tab" id="homeTabPinned" type="button">Đã ghim</button></div>
+    <div class="home-table-head"><span>Workspace</span><span>Chỉnh sửa lần cuối</span><span></span></div>
+    <div id="homeProjectList"></div>
+   </section>
+  </div></main>
+ </section>
+ <div id="editorShell">
+ <aside id="left"><div class="hd" title="Ctrl+click: chọn nhiều trang · Shift+click: chọn một dải trang">Trang <span class="badge" id="pc">0</span><span class="badge" id="selCount" hidden></span><button class="btn" id="dirBtn" style="margin:0 0 0 auto;padding:2px 8px" title="Nhập cả thư mục truyện">📁</button><button class="btn" id="sortBtn" style="margin:0;padding:2px 8px" title="Sắp xếp trang theo số thứ tự">↕</button></div><div id="plist"></div>
+  <div id="empty"><b>Chưa có trang nào</b>Nhập hoặc kéo thả ảnh, hoặc dán ảnh (Ctrl+V) để thêm trang.<br><button class="btn" id="impBtn">Nhập ảnh</button> <button class="btn" id="impDirBtn">Nhập thư mục</button></div></aside>
+ <main id="center">
+  <div id="topbar"><button id="fontBtn" title="Chọn font chèn chữ"></button><button id="runOpt" type="button" title="Tuỳ chọn chạy: model, phạm vi, các bước, đầu ra"></button><button class="primary" id="runBtn">▷ Chạy</button></div>
+  <div id="viewport"><div id="stage"><img id="img" draggable="false"><div id="boxes"></div></div><div id="hint">Chọn một trang để bắt đầu.</div>
+   <div id="tools"></div>
+  <div id="ttb" hidden>
+   <div class="tr"><select id="tfont" title="Phông chữ"></select>
+    <label class="tn" title="Cỡ chữ (để trống = tự động)"><span>Aa</span><input id="tsize" type="number" min="6" max="400" step="1" placeholder="auto"></label>
+    <label class="tn" title="Giãn dòng (để trống = tự động)"><span>↕</span><input id="tlh" type="number" min="0.6" max="3" step="0.05" placeholder="auto"></label>
+    <label class="tn" title="Giãn chữ"><span>↔</span><input id="tls" type="number" min="-5" max="50" step="0.5" placeholder="0"></label></div>
+   <div class="tr"><button data-k="bold" title="Đậm"><b>B</b></button><button data-k="italic" title="Nghiêng"><i>I</i></button><button data-k="underline" title="Gạch chân"><u>U</u></button><button data-k="caps" title="CHỮ HOA / thường">Aa</button>
+    <span class="sep"></span><button data-al="left" title="Căn trái">&#9776;</button><button data-al="center" title="Căn giữa">&#8801;</button><button data-al="right" title="Căn phải">&#9776;</button>
+    <span class="sep"></span><input type="color" id="tcolor" value="#000000" title="Màu chữ"><button id="tcauto" title="Màu tự động">A</button>
+    <span class="sep"></span><button data-k="manual" title="Chữ nằm đúng trong khung đã kéo (tắt = tự khớp bóng thoại)">▭</button><button id="trst" title="Đặt lại kiểu chữ">↺</button></div>
+  </div>
+  </div>
+  <div id="status"><span id="stx"></span><span id="prog" hidden><i><b></b></i><span id="pt"></span><button class="btn" id="stopBtn" style="margin:0;padding:1px 10px">Dừng</button></span><span id="zoomtx"></span></div>
+ </main>
+ <aside id="right"><div class="tabs"><button data-t="layers" class="on">Vùng chữ</button><button data-t="story">Bản dịch</button></div>
+  <div id="layers"></div><div id="story" hidden></div></aside>
+ </div>
+</div>
+<div id="drop" hidden></div>
+<div id="runPop" hidden></div><div id="setpage" hidden></div><div id="modal"><div id="dlg"></div></div><div id="toast"></div>
+<input type="file" id="fFiles" accept="image/*" multiple hidden><input type="file" id="fDir" webkitdirectory multiple hidden>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const S={cfg:null,targets:{},pages:[],cur:null,selectedPages:[],pageAnchor:null,dirtyPages:new Set(),regionTimers:new Map(),tool:'select',edit:true,orig:false,sel:-1,z:1,tx:0,ty:0,fitFor:null,polling:false};
+const cur=()=>S.pages.find(p=>p.id===S.cur);
+function clearPendingPageEdits(){for(const timer of S.regionTimers.values())clearTimeout(timer);S.regionTimers.clear();S.dirtyPages.clear();}
+const IC={select:'<path d="M5 3l14 8-6 2-3 6z"/>',block:'<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 3"/>',hand:'<path d="M8 13V6a1.5 1.5 0 013 0v5m0-6a1.5 1.5 0 013 0v6m0-4a1.5 1.5 0 013 0v7a6 6 0 01-6 6h-1a6 6 0 01-5-3l-2-4a1.5 1.5 0 012-1.5L8 15"/>',
+ eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',fit:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',boxes:'<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
+ zin:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4M11 8v6M8 11h6"/>',zout:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4M8 11h6"/>'};
+const ic=n=>`<svg viewBox="0 0 24 24">${IC[n]}</svg>`;
+async function J(url,body){
+ const options={method:body===undefined?'GET':'POST',headers:{'Accept':'application/json'}};
+ if(body!==undefined){options.headers['Content-Type']='application/json';options.body=JSON.stringify(body)}
+ const r=await fetch(url,options),raw=await r.text();let data=null;
+ if(raw){try{data=JSON.parse(raw)}catch(_){data=null}}
+ if(!r.ok){
+  let message=data&&(data.error||data.message);
+  if(!message){message=raw&&/<html|<!doctype/i.test(raw)?`Máy chủ từ chối yêu cầu (${r.status}). Hãy đóng hoàn toàn ứng dụng rồi chạy lại run.bat để cập nhật backend.`:(raw||`Yêu cầu thất bại (${r.status}).`)}
+  throw new Error(message)
+ }
+ return data===null?{}:data
+}
+function toast(m,err){const t=$('#toast');t.textContent=m;t.className=err?'err':'';t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',err?8000:3500)}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* ---------- Home dashboard / project workspaces ---------- */
+let recentProjects=[],activeHomeTab='recent';
+let currentProject={id:'workspace',name:'Workspace mới',path:'',source:'auto',target:'vi',type:'Manga Chapter',updated:new Date().toISOString(),pinned:false,pageCount:0};
+async function loadRecentProjects(){try{const r=await J('/api/projects/recent');recentProjects=Array.isArray(r.projects)?r.projects.filter(p=>p&&typeof p.name==='string'):[]}catch(e){recentProjects=[]}}
+function persistRecentProjects(){J('/api/projects/recent',{projects:recentProjects.slice(0,30)}).catch(e=>console.error('Không lưu được danh sách workspace:',e))}
+function projectDate(value){try{return new Date(value).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return '—'}}
+function sourceLabel(source){return ({ja:'JP → VI',ko:'KR → VI',zh:'CN → VI',en:'EN → VI',auto:'Tự động → VI'})[source]||'Tự động → VI'}
+function projectIcon(){return '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10h18"/></svg>'}
+function saveRecentProject(project){
+ const entry={...project,updated:new Date().toISOString(),pageCount:project.pageCount??S.pages.length};
+ const key=entry.path?entry.path.toLowerCase():entry.id;
+ const old=recentProjects.find(p=>(p.path?p.path.toLowerCase():p.id)===key);
+ if(old)entry.pinned=!!old.pinned;
+ recentProjects=[entry,...recentProjects.filter(p=>(p.path?p.path.toLowerCase():p.id)!==key)].slice(0,30);
+ persistRecentProjects();renderHome();
+}
+function updateCurrentProjectStats(){
+ currentProject.pageCount=S.pages.length;currentProject.updated=new Date().toISOString();
+ const key=currentProject.path?currentProject.path.toLowerCase():currentProject.id;
+ const idx=recentProjects.findIndex(p=>(p.path?p.path.toLowerCase():p.id)===key);
+ if(idx>=0){recentProjects[idx]={...recentProjects[idx],pageCount:S.pages.length,updated:currentProject.updated};persistRecentProjects()}
+ renderHomeStats();
+}
+function renderHomeStats(){
+ $('#homeStatProjects').textContent=recentProjects.length;
+ $('#homeStatPages').textContent=S.pages.length;
+ $('#homeStatDone').textContent=S.pages.filter(p=>p.has).length;
+}
+function renderHome(){
+ const h=new Date().getHours();$('#homeGreeting').textContent=h<11?'Chào buổi sáng':h<18?'Chào buổi chiều':'Chào buổi tối';
+ renderHomeStats();
+ const q=($('#homeSearch').value||'').trim().toLowerCase();
+ const list=recentProjects.filter(p=>(activeHomeTab!=='pinned'||p.pinned)&&(!q||`${p.name} ${p.path||''} ${sourceLabel(p.source)} ${p.type||''}`.toLowerCase().includes(q)));
+ $('#homeTabRecent').classList.toggle('active',activeHomeTab==='recent');$('#homeTabPinned').classList.toggle('active',activeHomeTab==='pinned');
+ const el=$('#homeProjectList');
+ if(!list.length){el.innerHTML=`<div class="home-empty"><strong>${activeHomeTab==='pinned'?'Chưa có workspace được ghim.':'Chưa có dự án gần đây.'}</strong>${activeHomeTab==='pinned'?'Ghim những workspace thường dùng để truy cập nhanh.':'Tạo workspace mới hoặc mở thư mục truyện để bắt đầu.'}</div>`;return}
+ el.innerHTML=list.map(p=>`<div class="home-project-row" data-project="${esc(p.id)}"><div class="home-project-main"><span class="home-project-icon">${projectIcon()}</span><div style="min-width:0"><div class="home-project-name">${esc(p.name)} <span style="font-size:9px;font-weight:500;color:var(--acc);margin-left:5px">${esc(sourceLabel(p.source))}</span></div><div class="home-project-path">${esc(p.path||(p.reopenable===false?'Ảnh import không lưu thư mục':p.type||'Workspace trống'))} · ${Number(p.pageCount||0)} trang</div></div></div><span class="home-project-meta">${projectDate(p.updated)}</span><div class="home-project-actions"><button type="button" data-action="pin" title="${p.pinned?'Bỏ ghim':'Ghim workspace'}"><svg viewBox="0 0 24 24"><path d="m16 3 5 5-4 1-4 4-1 7-2-2-2-2-2-2 7-1 4-4z"/></svg></button><button type="button" data-action="remove" title="Xóa khỏi danh sách"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></div></div>`).join('');
+ el.querySelectorAll('.home-project-row').forEach(row=>{
+  row.addEventListener('click',e=>{const action=e.target.closest('button')?.dataset.action;if(action){e.stopPropagation();const p=recentProjects.find(x=>x.id===row.dataset.project);if(!p)return;if(action==='pin'){p.pinned=!p.pinned;persistRecentProjects();renderHome()}else if(action==='remove'){recentProjects=recentProjects.filter(x=>x.id!==p.id);persistRecentProjects();renderHome()}return}openRecentProject(row.dataset.project)});
+ });
+}
+function showHome(){
+ $('#app').classList.add('home-mode');$('#title').textContent='Local Workspace';$('#homeNavHome').classList.add('active');$('#homeNavNew').classList.remove('active');$('#homeNavOpen').classList.remove('active');renderHome();
+}
+function showEditor(){
+ $('#app').classList.remove('home-mode');$('#title').textContent=currentProject.name||cur()?.name||'MangaTrans';renderAll();
+}
+function selectedTemplate(name='',source='auto',type='Manga Chapter'){
+ openNewProjectModal(name,source,type);
+}
+function openNewProjectModal(name='',source='auto',type='Manga Chapter'){
+ const srcOpts=[['auto','Tự động nhận diện'],['ja','Tiếng Nhật (JP)'],['ko','Tiếng Hàn (KR)'],['zh','Tiếng Trung (CN)'],['en','Tiếng Anh (EN)']];
+ const typeOpts=['Manga Chapter','Webtoon Vertical','Manhua Chapter'];
+ $('#dlg').innerHTML=`<h3>Tạo workspace mới</h3><div class="project-form-note">Tạo một không gian làm việc để nhập ảnh, nhận diện chữ, dịch và typeset. Ảnh gốc sẽ được đọc từ thư mục bạn chọn.</div><form id="projectForm"><label for="projectName">Tên workspace</label><input type="text" id="projectName" required maxlength="100" placeholder="VD: Chainsaw Man - Chap 185" value="${esc(name)}"><div class="row"><div><label for="projectSource">Ngôn ngữ nguồn</label><select id="projectSource">${srcOpts.map(([v,l])=>`<option value="${v}" ${v===source?'selected':''}>${l}</option>`).join('')}</select></div><div><label for="projectType">Loại truyện</label><select id="projectType">${typeOpts.map(v=>`<option ${v===type?'selected':''}>${v}</option>`).join('')}</select></div></div><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" type="button" id="cancelProject" style="margin:0">Hủy</button><button class="btn primary" type="submit" style="margin:0">Tạo workspace</button><button class="btn" type="button" id="createFromFolder" style="margin:0">Tạo &amp; chọn thư mục…</button></div></form>`;
+ $('#modal').classList.add('show');$('#cancelProject').onclick=()=>$('#modal').classList.remove('show');
+ const submit=async (e,record=true)=>{
+  e?.preventDefault();const nm=$('#projectName').value.trim();if(!nm){$('#projectName').focus();return false}
+  if(S.pages.length&&!confirm('Workspace hiện tại đang có ảnh. Tạo workspace mới sẽ xóa danh sách ảnh khỏi phiên làm việc này. Tiếp tục?'))return;
+  clearPendingPageEdits();
+  try{
+   const source=$('#projectSource').value,typeValue=$('#projectType').value;
+   const created=await J('/api/workspace/create',{name:nm,source});
+   S.pages=created.pages||[];S.cur=null;S.selectedPages=[];S.pageAnchor=null;S.sel=-1;S.cfg=created.settings||S.cfg;
+   currentProject={id:'p-'+Date.now(),name:nm,path:'',source,target:S.cfg.target||'vi',type:typeValue,updated:new Date().toISOString(),pinned:false,pageCount:0,reopenable:true};
+   if(record)saveRecentProject(currentProject);$('#modal').classList.remove('show');showEditor();if(record)toast(`Đã tạo workspace “${nm}”`);return true;
+  }catch(err){toast(err.message,1);return false}
+ };
+ $('#projectForm').onsubmit=submit;
+ $('#createFromFolder').onclick=async()=>{const ok=await submit(new Event('submit'),false);if(ok){const r=await J('/api/pick?kind=dir');if(r.path)await openProjectFolder(r.path,currentProject.name,currentProject.source,currentProject.type,true,currentProject.target);else if(r.error)toast(r.error,1);else saveRecentProject(currentProject)}};
+ $('#projectName').focus();
+}
+async function clearSession(){if(S.pages.length&&!confirm('Mở workspace khác sẽ xóa danh sách ảnh hiện tại khỏi phiên làm việc. Tiếp tục?'))return false;clearPendingPageEdits();await J('/api/session/clear',{});S.pages=[];S.cur=null;S.selectedPages=[];S.pageAnchor=null;S.sel=-1;return true}
+async function openProjectFolder(path,name,source,type,alreadyCleared=false,target=null){
+ try{
+  if(!alreadyCleared&&S.pages.length&&!confirm('Mở workspace khác sẽ thay danh sách ảnh hiện tại trong phiên làm việc. Tiếp tục?'))return;
+  if(!alreadyCleared)clearPendingPageEdits();
+  const folderName=(path.split(/[\\/]/).filter(Boolean).pop()||'Manga Workspace');
+  const projectName=(name||folderName).trim();
+  const st=await J('/api/import_folder',{path,recursive:true,replace:true});S.pages=st.pages||[];S.cur=S.pages[0]?.id||null;S.selectedPages=S.cur?[S.cur]:[];S.pageAnchor=S.cur;S.sel=-1;
+  if(source)S.cfg=await J('/api/settings',{source,target:target||S.cfg.target||'vi'});
+  currentProject={id:'p-'+Date.now(),name:projectName,path,source:source||S.cfg.source||'auto',target:S.cfg.target||'vi',type:type||'Manga Chapter',updated:new Date().toISOString(),pinned:false,pageCount:S.pages.length,reopenable:true};
+  saveRecentProject(currentProject);showEditor();toast(`Đã mở “${projectName}”: ${S.pages.length} trang`+(st.errors?.length?`, ${st.errors.length} lỗi`:'') ,!!st.errors?.length);
+ }catch(e){toast(e.message,1)}
+}
+async function openFolderFromHome(){
+ try{const r=await J('/api/pick?kind=dir');if(r.error){toast(r.error,1);return}if(!r.path)return;await openProjectFolder(r.path,'','auto','Manga Chapter')}
+ catch(e){toast(e.message,1)}
+}
+async function closeProject(){
+ try{
+  const job=await J('/api/job');
+  if(job.busy){toast('Đang chạy tác vụ. Hãy chờ hoàn tất trước khi đóng dự án.',1);return}
+  if(S.pages.length&&!confirm('Đóng dự án hiện tại và quay về màn hình Home?'))return;
+  for(const page of S.pages){
+   if(S.dirtyPages.has(page.id)||S.regionTimers.has(page.id)){
+    if(!await pushRegions(false,page)){toast('Không thể lưu thay đổi của '+page.name+'. Dự án chưa được đóng.',1);return}
+   }
+  }
+  await J('/api/session/clear',{});
+  if(S.pages.length)updateCurrentProjectStats();
+  clearPendingPageEdits();
+  S.pages=[];S.cur=null;S.selectedPages=[];S.pageAnchor=null;S.sel=-1;
+  currentProject={id:'workspace',name:'Workspace mới',path:'',source:S.cfg?.source||'auto',target:S.cfg?.target||'vi',type:'Manga Chapter',updated:new Date().toISOString(),pinned:false,pageCount:0};
+  showHome();toast('Đã đóng dự án');
+ }catch(e){toast(e.message||String(e),1)}
+}
+async function openRecentProject(id){
+ const p=recentProjects.find(x=>x.id===id);if(!p)return;
+ if(p.path){await openProjectFolder(p.path,p.name,p.source,p.type,false,p.target);return}
+ if(p.reopenable===false&&Number(p.pageCount||0)>0){toast('Workspace này được tạo từ ảnh nhập rời, không có đường dẫn thư mục để mở lại. Hãy nhập ảnh hoặc thư mục nguồn mới.');return}
+ if(!(await clearSession()))return;
+ try{S.cfg=await J('/api/settings',{source:p.source||'auto',target:p.target||'vi'});currentProject={...p,updated:new Date().toISOString(),pageCount:0};saveRecentProject(currentProject);showEditor();toast(`Đã mở workspace “${p.name}”`)}catch(e){toast(e.message,1)}
+}
+$('#homeNavHome').onclick=showHome;
+$('#homeNavNew').onclick=()=>selectedTemplate();
+$('#homeNavOpen').onclick=openFolderFromHome;
+$('#homeNavSettings').onclick=()=>openSettings();
+$('#tplBlank').onclick=()=>selectedTemplate('Workspace mới','auto','Manga Chapter');
+$('#tplManga').onclick=()=>selectedTemplate('Manga Chapter mới','ja','Manga Chapter');
+$('#tplWebtoon').onclick=()=>selectedTemplate('Webtoon Episode mới','ko','Webtoon Vertical');
+$('#tplManhua').onclick=()=>selectedTemplate('Manhua Chapter mới','zh','Manhua Chapter');
+$('#tplImport').onclick=openFolderFromHome;
+$('#homeSearch').oninput=renderHome;
+$('#homeTabRecent').onclick=()=>{activeHomeTab='recent';renderHome()};$('#homeTabPinned').onclick=()=>{activeHomeTab='pinned';renderHome()};
+
+/* ---------- init / render ---------- */
+async function init(){const st=await J('/api/state');S.cfg=st.settings;S.targets=st.targets;S.pages=st.pages;if(S.pages.length){S.cur=S.pages[0].id;S.selectedPages=[S.cur];S.pageAnchor=S.cur;}await loadRecentProjects();renderAll();showHome();if(st.job.busy)poll()}
+function renderAll(){renderPages();renderModel();loadStage();renderLayers();renderStory();renderTools()}
+function renderModel(){const bn=p=>(p||'?').split(/[\\/]/).pop();
+ const o={auto:'OCR tự động','manga-ocr':'manga-ocr',easyocr:'EasyOCR',vlm:'VLM: '+(S.cfg.ocr.model||'?'),gguf:'OCR GGUF: '+bn(S.cfg.ocr.gguf_path)}[S.cfg.ocr.engine];
+ const t={google:'Google Translate',edge:'Microsoft Edge',gcloud:'Google Cloud API',llm:'LLM: '+(S.cfg.tr.model||'?'),hf:S.cfg.tr.hf_model,gguf:'GGUF: '+bn(S.cfg.tr.gguf_path)}[S.cfg.tr.engine];$('#runOpt').textContent=(t||'?')+' ▾';$('#runOpt').classList.toggle('mod',S.run.stages.length<4||S.run.scope!=='page');$('#fontBtn').textContent='Font: '+(S.cfg.font?bn(S.cfg.font).replace(/\.\w+$/,''):'Tự động')+' ▾'}
+function renderPages(){$('#pc').textContent=S.pages.length;$('#empty').hidden=S.pages.length>0;renderHomeStats();
+ const validIds=new Set(S.pages.map(p=>p.id));S.selectedPages=S.selectedPages.filter(id=>validIds.has(id));const sc=$('#selCount');sc.hidden=!S.selectedPages.length;sc.textContent=S.selectedPages.length?`${S.selectedPages.length} chọn`:'';
+ $('#plist').innerHTML=S.pages.map((p,i)=>`<div class="pg ${p.id===S.cur?'on':''} ${S.selectedPages.includes(p.id)?'multi':''}" data-id="${p.id}" title="Click: chọn trang · Ctrl+click: chọn nhiều · Shift+click: chọn dải trang"><img src="/api/page/${p.id}/image?kind=orig&thumb=1"><div class="n">${i+1}. ${esc(p.rel||p.name)}</div>${p.has?'<i class="ok"></i>':''}</div>`).join('');
+ $$('.pg').forEach(e=>e.onclick=ev=>selectPageForExport(+e.dataset.id,ev));const p=cur();$('#title').textContent=currentProject?.name||(p?p.name:'MangaTrans')}
+function selectPageForExport(id,event){
+ const ids=S.pages.map(p=>p.id),idx=ids.indexOf(id),anchor=ids.indexOf(S.pageAnchor);
+ if(event.shiftKey&&anchor>=0){const a=Math.min(anchor,idx),b=Math.max(anchor,idx);S.selectedPages=ids.slice(a,b+1)}
+ else if(event.ctrlKey||event.metaKey){const set=new Set(S.selectedPages);if(set.has(id))set.delete(id);else set.add(id);S.selectedPages=[...set];if(!S.selectedPages.length)S.selectedPages=[id];}
+ else S.selectedPages=[id];
+ S.pageAnchor=id;S.cur=id;S.sel=-1;renderAll();
+}
+function renderTools(){const T=[['select','select','Chọn / di chuyển vùng'],['block','block','Vẽ vùng chữ mới'],['hand','hand','Kéo ảnh'],null,['orig','eye','Xem ảnh gốc'],['showb','boxes','Hiện/ẩn khung'],null,['fit','fit','Vừa khung'],['zin','zin','Phóng to'],['zout','zout','Thu nhỏ']];
+ $('#tools').innerHTML=T.map(t=>t?`<button data-k="${t[0]}" title="${t[2]}" class="${(S.tool===t[0]||(t[0]==='orig'&&S.orig))?'on':''}">${ic(t[1])}</button>`:'<hr>').join('');
+ $$('#tools button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(['select','block','hand'].includes(k))S.tool=k;else if(k==='orig')S.orig=!S.orig;else if(k==='showb')S.hideb=!S.hideb;else if(k==='fit')fit();else zoomBy(k==='zin'?1.25:.8);renderTools();loadStage()})}
+function loadStage(){const p=cur(),img=$('#img');$('#hint').hidden=!!p;if(!p){img.removeAttribute('src');img.dataset.s='';$('#boxes').innerHTML='';return}
+ const st=$('#stage');st.style.width=p.w+'px';st.style.height=p.h+'px';const src=`/api/page/${p.id}/image?kind=${(S.orig||!p.has)?'orig':'result'}&v=${p.ver}`;
+ if(img.dataset.s!==src){img.dataset.s=src;img.onload=()=>{if(S.fitFor!==p.id){S.fitFor=p.id;fit()}};img.src=src}if(S.fitFor!==p.id){S.fitFor=p.id;fit()}drawBoxes()}
+function applyT(){$('#stage').style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.z})`;$('#stage').style.setProperty('--z',S.z);$('#zoomtx').textContent=Math.round(S.z*100)+'%';if(typeof placeTTB==='function')placeTTB()}
+function fit(){const p=cur();if(!p)return;const v=$('#viewport'),w=v.clientWidth,h=v.clientHeight;S.z=Math.min((w-90)/p.w,(h-30)/p.h,2);S.tx=(w-p.w*S.z)/2+30;S.ty=(h-p.h*S.z)/2;applyT()}
+function zoomBy(k){const v=$('#viewport'),mx=v.clientWidth/2,my=v.clientHeight/2,nz=Math.min(8,Math.max(.05,S.z*k));S.tx=mx-(mx-S.tx)*nz/S.z;S.ty=my-(my-S.ty)*nz/S.z;S.z=nz;applyT()}
+function drawBoxes(){const p=cur(),b=$('#boxes');applyT();if(!p||!S.edit||S.hideb){b.innerHTML='';placeTTB();return}
+ b.innerHTML=p.regions.map((r,i)=>`<div class="box ${i===S.sel?'sel':''}" data-i="${i}" style="left:${r.box[0]}px;top:${r.box[1]}px;width:${r.box[2]-r.box[0]}px;height:${r.box[3]-r.box[1]}px"><span class="lb">${i+1}</span>${i===S.sel?'<i class="rz tl"></i><i class="rz tr"></i><i class="rz br"></i><i class="rz bl"></i>':''}<i class="rs"></i></div>`).join('');initTTB();syncTTB();placeTTB()}
+function select(i){S.sel=i;drawBoxes();renderLayers(true);$('#layers .card.sel')?.scrollIntoView({block:'nearest'})}
+const grow=t=>{if(!t.offsetParent)return;t.style.height='auto';t.style.height=Math.min(220,t.scrollHeight+2)+'px'};
+function renderLayers(keep){const p=cur(),L=$('#layers');if(!p){L.innerHTML='<div class="mut">Chọn một trang để xem các vùng chữ.</div>';return}
+ if(!p.regions.length){L.innerHTML='<div class="mut">Chưa có vùng chữ. Bấm “Chạy” để tự tìm, hoặc dùng công cụ vẽ vùng (hình chữ nhật nét đứt) rồi kéo trên ảnh.</div>';return}
+ L.innerHTML=p.regions.map((r,i)=>`<div class="card ${i===S.sel?'sel':''}" data-i="${i}"><div class="t"><span>#${i+1}</span><button data-a="re" title="Dịch lại từ văn bản gốc">↻ dịch lại</button><button data-a="del" title="Xóa vùng">✕</button></div>
+ <textarea data-f="src" placeholder="Văn bản gốc (sửa nếu OCR sai)">${esc(r.src)}</textarea><textarea data-f="dst" placeholder="Bản dịch">${esc(r.dst)}</textarea></div>`).join('');
+ $$('#layers textarea').forEach(grow);$$('#layers .card').forEach(c=>{const i=+c.dataset.i;c.onclick=e=>{if(S.sel!==i&&e.target.tagName!=='BUTTON'){S.sel=i;drawBoxes();$$('#layers .card').forEach(x=>x.classList.toggle('sel',x===c))}};
+  c.querySelectorAll('textarea').forEach(t=>t.oninput=()=>{grow(t);p.regions[i][t.dataset.f]=t.value;S.dirtyPages.add(p.id);const oldTimer=S.regionTimers.get(p.id);if(oldTimer)clearTimeout(oldTimer);S.regionTimers.set(p.id,setTimeout(()=>{S.regionTimers.delete(p.id);pushRegions(false,p)},700))});
+  c.querySelector('[data-a=del]').onclick=()=>{p.regions.splice(i,1);S.sel=-1;pushRegions();renderLayers()};
+  c.querySelector('[data-a=re]').onclick=async()=>{try{toast('Đang dịch lại…');Object.assign(p,await J(`/api/page/${p.id}/retranslate`,{idx:i}));renderAll()}catch(e){toast(e.message,1)}}})}
+function renderStory(){const p=cur(),s=$('#story');if(!p){s.innerHTML='';return}const t=p.regions.filter(r=>r.dst).map(r=>`<p>${esc(r.dst)}</p>`).join('');
+ s.innerHTML=t?`<button class="btn" id="cpy" style="margin:0 0 8px">Sao chép toàn bộ</button>${t}`:'<div class="mut">Chưa có bản dịch cho trang này.</div>';if(t)$('#cpy').onclick=()=>{navigator.clipboard.writeText(p.regions.filter(r=>r.dst).map(r=>r.dst).join('\n'));toast('Đã sao chép')}}
+async function pushRegions(run,page=cur()){const p=page;if(!p)return false;const timer=S.regionTimers.get(p.id);if(timer)clearTimeout(timer);S.regionTimers.delete(p.id);S.dirtyPages.add(p.id);try{const r=await J(`/api/page/${p.id}/update`,{regions:p.regions});p.regions=r.regions;p.ver=r.ver;p.has=r.has;S.dirtyPages.delete(p.id);if(cur()?.id===p.id){loadStage();renderStory();if(!run)renderPages()}if(run)runJob([p.id],true);return true}catch(e){toast(e.message,1);return false}}
+
+/* ---------- thanh cong cu chinh chu (hien khi chon 1 vung) ---------- */
+const TT={fonts:null,loading:false,timer:null};
+const ttb=()=>$('#ttb');
+async function ttbFonts(){if(TT.fonts||TT.loading)return;TT.loading=true;try{TT.fonts=(await J('/api/fonts?target='+S.cfg.target)).fonts.filter(f=>f.ok!==false)}catch(e){TT.fonts=[]}TT.loading=false;TT.sig='';syncTTB()}
+function selRegion(){const p=cur();return(p&&S.sel>=0&&S.edit&&!S.hideb)?p.regions[S.sel]:null}
+function placeTTB(){const t=ttb(),r=selRegion();if(!t)return;if(!r){t.hidden=true;return}
+ t.hidden=false;const V=$('#viewport'),vw=V.clientWidth,vh=V.clientHeight,w=t.offsetWidth,h=t.offsetHeight;
+ let x=S.tx+r.box[0]*S.z,y=S.ty+r.box[3]*S.z+10;if(y+h>vh-6)y=Math.max(6,S.ty+r.box[1]*S.z-h-10);
+ x=Math.max(6,Math.min(x,vw-w-6));y=Math.max(6,Math.min(y,vh-h-6));t.style.left=x+'px';t.style.top=y+'px'}
+function syncTTB(){const t=ttb(),r=selRegion();if(!t||!r)return;ttbFonts();const st=r.style||{},ae=document.activeElement;
+ const fs=$('#tfont'),sig=(TT.fonts||[]).length+'|'+(st.font||'');if(fs.dataset.sig!==sig){fs.dataset.sig=sig;
+  fs.innerHTML='<option value="">Mặc định ('+esc(((S.cfg.font||'').split(/[\\/]/).pop())||'tự chọn')+')</option>'+(TT.fonts||[]).map(f=>`<option value="${esc(f.path)}">${esc(f.name)}</option>`).join('');fs.value=st.font||''}
+ if(ae!==fs)fs.value=st.font||'';
+ const setv=(id,v)=>{const e=$(id);if(ae!==e)e.value=v};setv('#tsize',st.size||'');$('#tsize').placeholder=r.fs||'auto';setv('#tlh',st.lh||'');setv('#tls',st.ls||'');
+ t.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.classList.toggle('on',k==='manual'?!!r.manual:k==='caps'?(st.caps===undefined?!(S.cfg.typeset&&S.cfg.typeset.caps===false):!!st.caps):!!st[k])});
+ t.querySelectorAll('[data-al]').forEach(b=>b.classList.toggle('on',(st.align||'center')===b.dataset.al));
+ if(st.color&&ae!==$('#tcolor'))$('#tcolor').value=st.color;$('#tcauto').classList.toggle('on',!st.color)}
+function ttbPush(now){const p=cur();if(!p)return;S.dirtyPages.add(p.id);clearTimeout(TT.timer);TT.timer=setTimeout(()=>pushRegions(false,p),now?0:350)}
+function ttbSet(fn){const r=selRegion();if(!r)return;r.style=r.style||{};fn(r.style,r);for(const k of Object.keys(r.style)){const v=r.style[k];if(k==='caps'?v===undefined:(v===''||v===0||v===null||v===undefined||v===false))delete r.style[k]}if(!Object.keys(r.style).length)delete r.style;syncTTB();ttbPush(false)}
+function initTTB(){const t=ttb();if(!t||t.dataset.i)return;t.dataset.i=1;
+ t.addEventListener('pointerdown',e=>e.stopPropagation());t.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});
+ $('#tfont').onchange=e=>ttbSet(st=>st.font=e.target.value);
+ const num=(id,key)=>{$(id).oninput=e=>{const v=parseFloat(e.target.value);ttbSet(st=>st[key]=(isFinite(v)&&v>0)||(key==='ls'&&isFinite(v))?v:0)}};num('#tsize','size');num('#tlh','lh');num('#tls','ls');
+ t.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
+  if(k==='manual'){const r=selRegion();if(r){r.manual=!r.manual;if(!r.manual&&r.style&&r.style.rot){delete r.style.rot;if(!Object.keys(r.style).length)delete r.style}syncTTB();ttbPush(true)}return}
+  if(k==='caps'){ttbSet(st=>{const c0=st.caps===undefined?!(S.cfg.typeset&&S.cfg.typeset.caps===false):!!st.caps;st.caps=!c0});return}
+  ttbSet(st=>st[k]=!st[k])});
+ t.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>ttbSet(st=>st.align=b.dataset.al==='center'?'':b.dataset.al));
+ $('#tcolor').oninput=e=>ttbSet(st=>st.color=e.target.value);$('#tcauto').onclick=()=>ttbSet(st=>st.color='');
+ $('#trst').onclick=()=>{const r=selRegion();if(!r)return;delete r.style;r.manual=false;syncTTB();ttbPush(true)}}
+
+/* ---------- xoay chu: re chuot ra NGOAI 4 goc khung -> con tro mui ten cong; keo de xoay, chu xoay dong bo ---------- */
+(function(){const arc=(c,w)=>`<path d="M8 17 A9 9 0 0 1 17 8" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><polygon points="4.5,17 11.5,17 8,22.5" fill="${c}" stroke="${c}" stroke-width="${w>3?2.5:.6}" stroke-linejoin="round"/><polygon points="17,4.5 17,11.5 22.5,8" fill="${c}" stroke="${c}" stroke-width="${w>3?2.5:.6}" stroke-linejoin="round"/>`;
+ const cur_=d=>{const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="-1 -1 26 26"><g transform="rotate(${d} 12 12)">${arc('#fff',5)}${arc('#111',2)}</g></svg>`;return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 12 12, crosshair`};
+ window.RZC={tl:cur_(0),tr:cur_(90),br:cur_(180),bl:cur_(270)};
+ const st=document.createElement('style');st.textContent=Object.entries(RZC).map(([k,v])=>`.box .rz.${k}{cursor:${v}}`).join('');document.head.appendChild(st)})();
+const RP={n:0};
+const nrmA=a=>{a=((a%360)+360)%360;return a>180?a-360:a};
+function rotBegin(e,i,pt){const p=cur(),r=p.regions[i],b=r.box,cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
+ drag={t:'rot',i,pid:p.id,cx,cy,a0:Math.atan2(pt.y-cy,pt.x-cx)*180/Math.PI,th0:(r.style&&r.style.rot)||0,th:null,shown:null,want:null,alive:true,busy:false,baseDone:false,nopv:!r.dst||!r.dst.trim(),cursor:RZC[[...e.target.classList].find(c=>RZC[c])]||'crosshair'};
+ vp.style.cursor=drag.cursor}
+function rotMove(e,pt){const d=drag,p=cur(),r=p.regions[d.i];let th=d.th0+(Math.atan2(pt.y-d.cy,pt.x-d.cx)*180/Math.PI-d.a0);th=nrmA(th);
+ if(!e.altKey){const n=Math.round(th/45)*45;if(Math.abs(th-n)<4)th=nrmA(n)}th=Math.round(th);
+ if(d.th===th)return;if(d.th===null&&Math.abs(nrmA(th-d.th0))<2)return;
+ d.th=th;d.moved=true;r.manual=true;r.style=r.style||{};if(th)r.style.rot=th;else delete r.style.rot;if(!Object.keys(r.style).length)delete r.style;
+ let bd=$('#rbadge');if(!bd){bd=document.createElement('div');bd.id='rbadge';$('#viewport').appendChild(bd)}
+ const vr=vp.getBoundingClientRect();bd.textContent='⟳ '+th+'°';bd.style.left=(e.clientX-vr.left+16)+'px';bd.style.top=(e.clientY-vr.top+16)+'px';
+ const pv=$('#rpv');if(pv&&d.shown!==null)pv.style.transform=`rotate(${th-d.shown}deg)`;
+ d.want=th;if(!d.nopv)rotFrame(d)}
+async function rotFrame(d){if(d.busy)return;d.busy=true;
+ try{while(d.alive&&d.want!==null&&d.want!==d.shown){const a=d.want,q=`i=${d.i}&_=${++RP.n}`;
+   const [lr,bs]=await Promise.all([fetch(`/api/page/${d.pid}/rlayer?${q}&rot=${a}`),d.baseDone?null:fetch(`/api/page/${d.pid}/base?${q}`)]);
+   if(!lr.ok){d.nopv=true;break}
+   const px=+lr.headers.get('X-Px'),py=+lr.headers.get('X-Py'),url=URL.createObjectURL(await lr.blob());
+   const im=new Image();im.src=url;await im.decode();let burl=null;
+   if(bs){if(!bs.ok){d.nopv=true;URL.revokeObjectURL(url);break}burl=URL.createObjectURL(await bs.blob());const bi=new Image();bi.src=burl;await bi.decode()}
+   if(!d.alive){URL.revokeObjectURL(url);burl&&URL.revokeObjectURL(burl);break}
+   if(burl){$('#img').src=burl;d.baseUrl=burl;d.baseDone=true}
+   let pv=$('#rpv');if(!pv){pv=document.createElement('img');pv.id='rpv';pv.draggable=false;$('#stage').insertBefore(pv,$('#boxes'))}
+   const old=pv.dataset.u;pv.dataset.u=url;pv.src=url;Object.assign(pv.style,{left:px+'px',top:py+'px',width:im.naturalWidth+'px',height:im.naturalHeight+'px'});old&&URL.revokeObjectURL(old);
+   d.shown=a;pv.style.transform=d.want!==a?`rotate(${d.want-a}deg)`:'none'}}
+ catch(err){d.nopv=true}finally{d.busy=false}}
+function rotCleanup(d){const pv=$('#rpv');if(pv){pv.dataset.u&&URL.revokeObjectURL(pv.dataset.u);pv.remove()}if(d&&d.baseUrl)URL.revokeObjectURL(d.baseUrl);$('#rbadge')?.remove()}
+async function rotEnd(d){d.alive=false;vp.style.cursor='';$('#rbadge')?.remove();
+ if(!d.moved){rotCleanup(d);return}
+ const img=$('#img'),fin=()=>rotCleanup(d);img.addEventListener('load',fin,{once:true});setTimeout(fin,4000);
+ const ok=await pushRegions();if(!ok)fin()}
+/* ---------- mouse ---------- */
+const vp=$('#viewport');let drag=null;
+const toImg=e=>{const r=vp.getBoundingClientRect();return{x:(e.clientX-r.left-S.tx)/S.z,y:(e.clientY-r.top-S.ty)/S.z}};
+vp.addEventListener('wheel',e=>{e.preventDefault();const r=vp.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,nz=Math.min(8,Math.max(.05,S.z*(e.deltaY<0?1.12:1/1.12)));S.tx=mx-(mx-S.tx)*nz/S.z;S.ty=my-(my-S.ty)*nz/S.z;S.z=nz;applyT()},{passive:false});
+vp.addEventListener('pointerdown',e=>{const p=cur();if(!p||e.target.closest('#tools')||e.target.closest('#ttb'))return;vp.setPointerCapture(e.pointerId);const pt=toImg(e),bx=e.target.closest('.box');
+ const pan={t:'pan',x:e.clientX,y:e.clientY,tx:S.tx,ty:S.ty};
+ if(S.tool==='hand'||e.button===1||!S.edit){drag=pan;return}
+ if(S.tool==='block'){drag={t:'new',x0:pt.x,y0:pt.y};return}
+ if(bx){const i=+bx.dataset.i;if(S.sel!==i)select(i);if(e.target.classList.contains('rz')){rotBegin(e,i,pt);return}
+  drag={t:e.target.classList.contains('rs')?'resize':'move',i,x:pt.x,y:pt.y,box:[...p.regions[i].box]}}else{select(-1);drag=pan}});
+vp.addEventListener('pointermove',e=>{if(!drag)return;const p=cur();
+ if(drag.t==='pan'){S.tx=drag.tx+e.clientX-drag.x;S.ty=drag.ty+e.clientY-drag.y;applyT();return}
+ const pt=toImg(e);
+ if(drag.t==='new'){let n=$('#nb');if(!n){n=document.createElement('div');n.id='nb';n.className='box sel';$('#boxes').appendChild(n)}
+  Object.assign(n.style,{left:Math.min(drag.x0,pt.x)+'px',top:Math.min(drag.y0,pt.y)+'px',width:Math.abs(pt.x-drag.x0)+'px',height:Math.abs(pt.y-drag.y0)+'px'});return}
+ if(drag.t==='rot'){rotMove(e,pt);return}
+ const r=p.regions[drag.i],dx=pt.x-drag.x,dy=pt.y-drag.y,b=drag.box;
+ r.box=drag.t==='move'?[b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy].map(Math.round):[b[0],b[1],Math.round(b[2]+dx),Math.round(b[3]+dy)];drag.moved=true;r.manual=true;drawBoxes()});
+vp.addEventListener('pointerup',e=>{if(!drag)return;const d=drag,p=cur();drag=null;
+ if(d.t==='rot'){rotEnd(d);return}
+ if(d.t==='new'){const pt=toImg(e);$('#nb')?.remove();const b=[d.x0,d.y0,pt.x,pt.y];if(Math.abs(b[2]-b[0])>10&&Math.abs(b[3]-b[1])>10){p.regions.push({box:[Math.min(b[0],b[2]),Math.min(b[1],b[3]),Math.max(b[0],b[2]),Math.max(b[1],b[3])].map(Math.round),src:'',dst:''});S.sel=p.regions.length-1;S.tool='select';renderTools();renderLayers();pushRegions(true)}}
+ else if(d.moved)pushRegions()});
+/* ---------- import / run / export ---------- */
+const IMG=/\.(png|jpe?g|webp|bmp)$/i,nat=(a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'});
+const fromList=fl=>[...fl].map(f=>({f,p:f.webkitRelativePath||f.name}));
+async function walk(en,path,out){if(en.isFile){await new Promise(r=>en.file(f=>{out.push({f,p:path+f.name});r()},r))}else if(en.isDirectory){const rd=en.createReader();for(;;){const es=await new Promise(r=>rd.readEntries(r,()=>r([])));if(!es.length)break;for(const e of es)await walk(e,path+en.name+'/',out)}}}
+async function importItems(items){items=items.filter(x=>IMG.test(x.f.name)||x.f.type.startsWith('image/')).sort((a,b)=>nat(a.p,b.p));
+ if(!items.length)return toast('Không thấy ảnh nào trong lựa chọn',1);let n=0,bad=0;
+ for(const x of items){const pr=x.p.split('/'),root=pr.length>1?pr[0]:'',rel=pr.length>1?pr.slice(1).join('/'):x.p;
+  try{const r=await fetch('/api/import?name='+encodeURIComponent(x.f.name||'paste.png')+'&rel='+encodeURIComponent(rel)+'&root='+encodeURIComponent(root),{method:'POST',body:x.f});if(!r.ok)throw new Error(await r.text());const p=await r.json();S.pages.push(p);if(!S.cur){S.cur=p.id;S.selectedPages=[p.id];S.pageAnchor=p.id}n++;$('#stx').textContent=`Đang nhập ${n}/${items.length}…`;if(n%5===1)renderPages()}catch(e){bad++;toast(e.message,1)}}
+ if(n)await sortPages(false);
+ renderAll();$('#stx').textContent='';if(n){if(currentProject.path)currentProject.path='';currentProject.reopenable=false;currentProject.pageCount=S.pages.length;if(!currentProject.path&&currentProject.name==='Workspace mới')currentProject.name='Import ảnh';saveRecentProject(currentProject);showEditor()}toast(`Đã nhập ${n} trang (xếp theo số thứ tự trang)`+(bad?`, lỗi ${bad}`:''))}
+const importFiles=fl=>importItems(fromList(fl));
+async function importFolder(){try{const r=await J('/api/pick?kind=dir');if(r.error)return $('#fDir').click();if(!r.path)return;toast('Đang nhập thư mục…');
+ const hadPages=S.pages.length;const x=await J('/api/import_folder',{path:r.path,recursive:true});S.pages.push(...x.pages);if(x.pages.length)await sortPages(false);if(!S.cur&&x.pages.length)S.cur=S.pages[0]?.id||null;if(!S.selectedPages.length&&S.cur){S.selectedPages=[S.cur];S.pageAnchor=S.cur;}
+ if(!hadPages){currentProject.name=x.root||currentProject.name;currentProject.path=r.path;currentProject.reopenable=true}else{currentProject.path='';currentProject.reopenable=false}
+ currentProject.pageCount=S.pages.length;saveRecentProject(currentProject);renderAll();toast(`Đã nhập ${x.pages.length} trang từ “${x.root}” (xếp theo số thứ tự trang)`+(x.errors.length?`, lỗi ${x.errors.length}`:''),x.errors.length>0)}catch(e){$('#fDir').click()}}
+async function sortPages(showNotice=true){try{const r=await J('/api/sort',{});const m=new Map(S.pages.map(p=>[p.id,p]));const sorted=r.order.map(i=>m.get(i)).filter(Boolean);if(sorted.length===S.pages.length)S.pages=sorted;else throw new Error('Danh sách trang sau khi sắp xếp không khớp với workspace.');renderPages();if(showNotice)toast('Đã sắp xếp trang theo số thứ tự')}catch(e){toast(e.message,1)}}
+async function runJob(ids,only,redetect,exp){try{await J('/api/run',{ids,only_missing:!!only,redetect:!!redetect,export:!!exp,stages:S.run.stages})}catch(e){toast(e.message,1);return}poll()}
+async function refreshPages(){const st=await J('/api/state');S.pages=st.pages;S.cfg=st.settings;if(!cur())S.cur=S.pages[0]?.id;if(/TEXTAREA|INPUT/.test(document.activeElement.tagName))renderPages();else renderAll()}
+async function poll(){if(S.polling)return;S.polling=true;let j,last=-1;for(;;){j=await J('/api/job');$('#stx').textContent=j.msg||'';$('#runBtn').disabled=j.busy;$('#runBtn').textContent=j.busy?'Đang chạy…':'▷ Chạy';
+ $('#prog').hidden=!j.busy;if(j.total){$('#prog b').style.width=Math.min(100,j.done*100/j.total)+'%';$('#pt').textContent=Math.round(Math.min(100,j.done*100/j.total))+'%'}
+ if(!j.busy)break;if(j.done!==last){last=j.done;try{await refreshPages()}catch(e){}}await sleep(700)}
+ S.polling=false;$('#prog').hidden=true;await refreshPages();updateCurrentProjectStats();if(j.error)toast(j.error,1);else if(j.msg)toast(j.msg)}
+async function exportImageSet(ids,format,label){
+ ids=[...new Set((ids||[]).map(Number))].filter(id=>S.pages.some(p=>p.id===id));
+ if(!ids.length)return toast('Chưa có trang phù hợp để xuất.',1);
+ try{
+  let payload={ids,format,project_name:currentProject.name||'MangaTrans'};
+  if(format==='pdf'){
+   const name=(currentProject.name||'MangaTrans').replace(/[\/:*?"<>|]+/g,'_')+'_pages.pdf';
+   const pick=await J('/api/save_dialog?ext=pdf&name='+encodeURIComponent(name)+'&title='+encodeURIComponent('Xuất '+label));
+   if(!pick.path)return;payload.path=pick.path;
+  }else{
+   const pick=await J('/api/export_directory');
+   if(!pick.path)return;payload.folder=pick.path;
+  }
+  for(const page of S.pages.filter(p=>ids.includes(p.id)&&S.dirtyPages.has(p.id))){
+   const saved=await pushRegions(false,page);if(!saved)throw new Error('Không thể lưu nội dung vừa chỉnh sửa của trang '+page.name+'.');
+  }
+  const result=await J('/api/export/images',payload);
+  toast(`Đã xuất ${result.n} trang (${format.toUpperCase()}) thành công.`);
+ }catch(e){toast(e.message,1)}
+}
+async function exportProject(format){await exportImageSet(S.pages.map(p=>p.id),format,'dự án')}
+async function exportSelectedPages(format){await exportImageSet(S.selectedPages,format,'trang được chọn')}
+async function exportTextPage(mode,format){
+ const page=cur();if(!page)return toast('Chưa chọn trang để xuất văn bản.',1);
+ const hasRaw=page.regions.some(r=>(r.src||'').trim()),hasTranslated=page.regions.some(r=>(r.dst||'').trim());
+ if(mode==='raw'&&!hasRaw)return toast('Trang này chưa có văn bản OCR gốc.',1);
+ if(mode==='translated'&&!hasTranslated)return toast('Trang này chưa có bản dịch.',1);
+ if(mode==='bilingual'&&!hasRaw&&!hasTranslated)return toast('Trang này chưa có nội dung OCR hoặc bản dịch.',1);
+ try{
+  const base=(page.name||'page').replace(/\.[^.]+$/,'').replace(/[\/:*?"<>|]+/g,'_');
+  const name=`${base}_${mode}.${format}`;
+  const pick=await J('/api/save_dialog?ext='+encodeURIComponent(format)+'&name='+encodeURIComponent(name)+'&title='+encodeURIComponent('Xuất văn bản trang này'));
+  if(!pick.path)return;
+  const result=await J('/api/export/text',{id:page.id,mode,format,path:pick.path,regions:page.regions});
+  toast(`Đã xuất ${result.rows} đoạn văn bản sang ${format.toUpperCase()}.`);
+ }catch(e){toast(e.message,1)}
+}
+async function exportAllText(mode,format){
+ if(!S.pages.length)return toast('Workspace chưa có trang nào để xuất text.',1);
+ try{
+  // Flush pending OCR/translation edits first so the export includes the latest text.
+  for(const page of S.pages){
+   if(S.dirtyPages.has(page.id)||S.regionTimers.has(page.id)){
+    if(!await pushRegions(false,page))return;
+   }
+  }
+  const base=(currentProject?.name||'MangaTrans').replace(/[\/:*?"<>|]+/g,'_');
+  const name=`${base}_all_text_${mode}.${format}`;
+  const pick=await J('/api/save_dialog?ext='+encodeURIComponent(format)+'&name='+encodeURIComponent(name)+'&title='+encodeURIComponent('Xuất tất cả text'));
+  if(!pick.path)return;
+  const result=await J('/api/export/text/all',{mode,format,path:pick.path});
+  toast(`Đã xuất ${result.pages} trang, ${result.rows} đoạn văn bản sang ${format.toUpperCase()}.`);
+ }catch(e){toast(e.message,1)}
+}
+$('#runBtn').onclick=()=>{if(!S.pages.length)return toast('Chưa có trang nào',1);const ids=scopeIds();if(!ids.length)return toast('Không có trang nào trong phạm vi này',1);runJob(ids,false)};
+$('#impBtn').onclick=()=>$('#fFiles').click();$('#fFiles').onchange=e=>{importFiles(e.target.files);e.target.value=''};$('#fDir').onchange=e=>{importFiles(e.target.files);e.target.value=''};
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',async e=>{e.preventDefault();const en=[...(e.dataTransfer.items||[])].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);const fl=e.dataTransfer.files;
+ if(en.length){const out=[];for(const x of en)await walk(x,'',out);importItems(out)}else importFiles(fl)});
+addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])];if(f.length)importFiles(f)});
+addEventListener('keydown',e=>{if(e.key==='Delete'&&S.sel>=0&&!/TEXTAREA|INPUT/.test(document.activeElement.tagName)){const p=cur();p.regions.splice(S.sel,1);S.sel=-1;pushRegions();renderLayers()}});
+$$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$('#layers').hidden=b.dataset.t!=='layers';$('#story').hidden=b.dataset.t!=='story';$$('#layers textarea').forEach(grow)});
+$('#mRead').onclick=()=>{S.edit=false;$('#mRead').classList.add('on');$('#mEdit').classList.remove('on');loadStage()};$('#mEdit').onclick=()=>{S.edit=true;$('#mEdit').classList.add('on');$('#mRead').classList.remove('on');loadStage()};
+addEventListener('resize',()=>{if(cur())fit()});
+/* ---------- menus ---------- */
+const imageFormats=['png','jpeg','webp','psd','pdf'];
+const formatLabel={png:'PNG…',jpeg:'JPEG…',webp:'WebP…',psd:'PSD…',pdf:'PDF…'};
+const imageSubmenu=(handler)=>imageFormats.map(fmt=>({label:formatLabel[fmt],action:()=>handler(fmt)}));
+const textSubmenu=(mode,handler=exportTextPage)=>['txt','docx','pdf'].map(fmt=>({label:fmt.toUpperCase()+'…',action:()=>handler(mode,fmt)}));
+const textModesSubmenu=handler=>[
+ {label:'Raw Text',submenu:textSubmenu('raw',handler)},
+ {label:'Translated Text',submenu:textSubmenu('translated',handler)},
+ {label:'Bilingual (Raw + VI)',submenu:textSubmenu('bilingual',handler)}
+];
+const MENU={
+ file:[
+  {label:'Nhập ảnh…',action:()=>$('#fFiles').click()},
+  {label:'Nhập thư mục…',action:importFolder},
+  {divider:true},
+  {label:'Xuất dự án',submenu:imageSubmenu(exportProject)},
+  {label:'Xuất trang được chọn',submenu:imageSubmenu(exportSelectedPages)},
+  {label:'Xuất text trang này',submenu:textModesSubmenu(exportTextPage)},
+  {label:'Xuất tất cả text',submenu:textModesSubmenu(exportAllText)},
+  {divider:true},
+  {label:'Chạy trang này',action:()=>cur()?runJob([cur().id],false):toast('Chưa có trang nào',1)},
+  {label:'Chạy tất cả các trang',action:()=>runJob(S.pages.map(p=>p.id),false)},
+  {label:'Dịch hàng loạt…',action:openBatch},
+  {label:'Chọn font chèn chữ…',action:openFonts},
+  {label:'Tìm thêm vùng chữ bị sót (trang này)',action:()=>cur()&&runJob([cur().id],true,true)},
+  {label:'Chỉ dịch vùng còn thiếu (cả bộ)',action:()=>runJob(S.pages.map(p=>p.id),true)},
+  {divider:true},
+  {label:'Đóng dự án',action:closeProject},
+  {label:'Cài đặt',action:openSettings}
+ ],
+ edit:[
+  {label:'Sắp xếp trang theo số thứ tự',action:sortPages},{divider:true},
+  {label:'Xóa vùng đang chọn',action:()=>{const p=cur();if(p&&S.sel>=0){p.regions.splice(S.sel,1);S.sel=-1;pushRegions();renderLayers()}}},
+  {label:'Xóa trang này khỏi danh sách',action:async()=>{const p=cur();if(!p)return;const timer=S.regionTimers.get(p.id);if(timer)clearTimeout(timer);S.regionTimers.delete(p.id);S.dirtyPages.delete(p.id);await J(`/api/page/${p.id}/remove`,{});S.pages=S.pages.filter(x=>x!==p);S.selectedPages=S.selectedPages.filter(id=>id!==p.id);S.cur=S.pages[0]?.id||null;if(!S.selectedPages.length&&S.cur)S.selectedPages=[S.cur];S.pageAnchor=S.cur;renderAll()}}
+ ],
+ view:[
+  {label:'Phóng to',action:()=>zoomBy(1.25)},{label:'Thu nhỏ',action:()=>zoomBy(.8)},{label:'Vừa khung',action:fit},{divider:true},
+  {label:'Xem ảnh gốc / bản dịch',action:()=>{S.orig=!S.orig;renderTools();loadStage()}}
+ ],
+ help:[
+  {label:'Kiểm tra nguồn dịch',action:()=>openSettings(true)},
+  {label:'Hướng dẫn nhanh',action:()=>toast('Nhập ảnh → OCR/dịch → chỉnh sửa. Ctrl+click hoặc Shift+click để chọn nhiều trang. Tệp → Xuất dự án / Xuất trang được chọn / Xuất text trang này / Xuất tất cả text.')}
+ ]
+};
+function closeMenus(){
+ $('#drop').hidden=true;$$('.menu').forEach(x=>x.classList.remove('open'));
+}
+function makeMenuItems(items){
+ return items.map(item=>{
+  if(item.divider)return '<hr class="menu-divider">';
+  const child=Array.isArray(item.submenu)&&item.submenu.length;
+  const label=esc(item.label||'');
+  return `<div class="menu-entry ${child?'has-submenu':''}"><button type="button" ${child?'aria-haspopup="true" aria-expanded="false"':''}>${label}${child?'<span class="menu-arrow">›</span>':''}</button>${child?`<div class="submenu" hidden>${makeMenuItems(item.submenu)}</div>`:''}</div>`;
+ }).join('');
+}
+function bindMenuItems(container,items){
+ let itemIndex=0;
+ [...container.children].forEach(el=>{
+  if(el.classList.contains('menu-divider'))return;
+  const item=items.filter(x=>!x.divider)[itemIndex++];
+  if(!item)return;
+  const button=el.querySelector(':scope > button');if(!button)return;
+  if(item.submenu){
+   button.onclick=e=>{e.stopPropagation();const open=el.classList.toggle('open');button.setAttribute('aria-expanded',String(open));const submenu=el.querySelector(':scope > .submenu');if(submenu)submenu.hidden=!open};
+   el.addEventListener('mouseenter',()=>{const submenu=el.querySelector(':scope > .submenu');if(submenu){submenu.hidden=false;el.classList.add('open');button.setAttribute('aria-expanded','true')}});
+   el.addEventListener('mouseleave',()=>{const submenu=el.querySelector(':scope > .submenu');if(submenu){submenu.hidden=true;el.classList.remove('open');button.setAttribute('aria-expanded','false')}});
+   const submenu=el.querySelector(':scope > .submenu');if(submenu)bindMenuItems(submenu,item.submenu);
+  }else{
+   button.onclick=e=>{e.stopPropagation();closeMenus();Promise.resolve(item.action?.()).catch(err=>toast(err.message||String(err),1))};
+  }
+ });
+}
+$$('.menu').forEach(m=>m.onclick=e=>{
+ e.stopPropagation();const d=$('#drop');
+ if(m.classList.contains('open')){closeMenus();return}
+ closeMenus();m.classList.add('open');d.innerHTML=makeMenuItems(MENU[m.dataset.m]||[]);d.style.left=m.offsetLeft+'px';d.hidden=false;
+ bindMenuItems(d,MENU[m.dataset.m]||[]);
+});
+addEventListener('click',closeMenus);
+/* ---------- run options: Model / Phạm vi / Các bước / Đầu ra ---------- */
+const STAGES=[['detect','Tìm vùng chữ'],['ocr','Nhận chữ (OCR)'],['translate','Dịch'],['render','Xoá & chèn chữ']];
+const SCOPES={page:'Trang này',selected:'Các trang được chọn',from:'Từ trang này đến hết',todo:'Chỉ trang chưa dịch',project:'Cả dự án'};
+const ENGINES={google:'Google Translate',edge:'Microsoft Edge',gcloud:'Google Cloud API',gguf:'Local AI (GGUF)',llm:'LLM (Ollama / LM Studio)',hf:'HuggingFace offline'};
+S.run=(()=>{const all=STAGES.map(x=>x[0]);try{const r=JSON.parse(localStorage.getItem('mt_run')||'{}');const st=all.filter(k=>!Array.isArray(r.stages)||r.stages.includes(k));return{scope:SCOPES[r.scope]?r.scope:'page',stages:st.length?st:all}}catch(e){return{scope:'page',stages:all}}})();
+function saveRun(){try{localStorage.setItem('mt_run',JSON.stringify(S.run))}catch(e){}renderModel()}
+function scopeIds(){const sc=S.run.scope,i=S.pages.findIndex(p=>p.id===S.cur),c=cur();
+ if(sc==='project')return S.pages.map(p=>p.id);
+ if(sc==='selected')return S.selectedPages.length?[...S.selectedPages]:(c?[c.id]:[]);
+ if(sc==='from')return i<0?[]:S.pages.slice(i).map(p=>p.id);
+ if(sc==='todo')return S.pages.filter(p=>!p.has).map(p=>p.id);
+ return c?[c.id]:[]}
+async function setEngine(k){try{const previous=S.cfg.tr.engine;S.cfg=await J('/api/settings',{tr:{engine:k}});renderModel();if(previous==='gguf'&&k!=='gguf')toast('Đã chuyển engine; model GGUF dịch đã được unload nếu đang chạy');const t=S.cfg.tr;
+ if((k==='gguf'&&!t.gguf_path)||(k==='llm'&&!t.model)||(k==='hf'&&!t.hf_model)||(k==='gcloud'&&!t.gcloud_key)){$('#runPop').hidden=true;spTab='tr';openSettings();toast('Chọn thêm file / model cho engine này ở tab Dịch thuật')}
+ else drawRunPop()}catch(e){toast(e.message,1)}}
+function drawRunPop(openKey){const c=S.cfg,pop=$('#runPop'),eng=c.tr.engine,sg=S.run.stages;
+ const bn=p=>(p||'?').split(/[\\/]/).pop();
+ const modelTxt=({llm:'LLM: '+(c.tr.model||'?'),hf:c.tr.hf_model||'HuggingFace',gguf:'GGUF: '+bn(c.tr.gguf_path)}[eng])||ENGINES[eng]||eng;
+ const stTxt=sg.length===STAGES.length?STAGES.length+' bước':sg.length===1?STAGES.find(x=>x[0]===sg[0])[1]:sg.length+' bước';
+ const opts=(map,cur,kind)=>Object.entries(map).map(([k,l])=>`<button type="button" class="ro-opt" data-${kind}="${k}"><b class="ck">${k===cur?'✓':''}</b>${esc(l)}</button>`).join('');
+ const fly={
+  model:opts(ENGINES,eng,'eng')+'<div class="ro-note">Chọn file / API key chi tiết ở Cài đặt → Dịch thuật.</div>',
+  scope:opts(SCOPES,S.run.scope,'scope'),
+  stages:STAGES.map(([k,l])=>`<label class="ro-opt"><input type="checkbox" data-st="${k}" ${sg.includes(k)?'checked':''}>${l}</label>`).join('')
+   +'<div class="ro-chips"><button type="button" class="btn" data-preset="all">Tất cả</button><button type="button" class="btn" data-preset="ocr">Chỉ OCR</button><button type="button" class="btn" data-preset="ocrtr">OCR + Dịch</button></div><div class="ro-note">OCR tự tìm vùng chữ nếu trang chưa có. Áp dụng cho cả nút Chạy, Dịch hàng loạt và các lệnh chạy trong menu Tệp.</div>',
+  out:opts(S.targets,c.target,'out')};
+ const rows=[['model','Model',modelTxt],['scope','Phạm vi',SCOPES[S.run.scope]],['stages','Các bước',stTxt],['out','Đầu ra',S.targets[c.target]||c.target]];
+ pop.innerHTML=rows.map(([k,l,v])=>`<div class="ro-row ${openKey===k?'open':''}" data-k="${k}"><span>${l}</span><em>${esc(v)}</em><i>›</i><div class="ro-fly" ${openKey===k?'':'hidden'}>${fly[k]}</div></div>`).join('')+'<div class="ro-sep"></div><button type="button" class="ro-opt" id="roSet"><b class="ck">⚙</b>Cài đặt</button>';
+ pop.onclick=e=>e.stopPropagation();
+ $$('#runPop .ro-row').forEach(r=>{const k=r.dataset.k;r.onclick=e=>{if(e.target.closest('.ro-fly'))return;drawRunPop(openKey===k?null:k)}});
+ $$('#runPop [data-eng]').forEach(b=>b.onclick=e=>{e.stopPropagation();setEngine(b.dataset.eng)});
+ $$('#runPop [data-scope]').forEach(b=>b.onclick=e=>{e.stopPropagation();S.run.scope=b.dataset.scope;saveRun();drawRunPop()});
+ $$('#runPop [data-out]').forEach(b=>b.onclick=async e=>{e.stopPropagation();try{S.cfg=await J('/api/settings',{target:b.dataset.out});drawRunPop()}catch(er){toast(er.message,1)}});
+ $$('#runPop [data-st]').forEach(i=>i.onchange=()=>{const on=$$('#runPop [data-st]').filter(x=>x.checked).map(x=>x.dataset.st);if(!on.length){i.checked=true;return toast('Cần chọn ít nhất một bước',1)}S.run.stages=STAGES.map(x=>x[0]).filter(k=>on.includes(k));saveRun();drawRunPop('stages')});
+ $$('#runPop [data-preset]').forEach(b=>b.onclick=e=>{e.stopPropagation();S.run.stages={all:['detect','ocr','translate','render'],ocr:['ocr'],ocrtr:['ocr','translate']}[b.dataset.preset];saveRun();drawRunPop('stages')});
+ $('#roSet').onclick=()=>{pop.hidden=true;openSettings()}}
+function openRunPop(){const pop=$('#runPop');if(!pop.hidden){pop.hidden=true;return}
+ drawRunPop();const r=$('#runBtn').getBoundingClientRect();pop.style.top=(r.bottom+8)+'px';pop.style.right=Math.max(8,innerWidth-r.right)+'px';pop.hidden=false}
+$('#runOpt').onclick=e=>{e.stopPropagation();openRunPop()};
+addEventListener('click',()=>{$('#runPop').hidden=true});
+/* ---------- settings ---------- */
+let spTab='pipeline';
+function closeSettings(){$('#setpage').hidden=true}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#setpage').hidden)closeSettings()});
+function openSettings(runTest){const c=S.cfg,o=c.ocr,t=c.tr,g=c.gguf,opt=(m,v)=>Object.entries(m).map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('');
+ const row=(ttl,desc,ctl,id,cls)=>`<div class="sp-row${cls?' '+cls:''}"${id?` id="${id}"`:''}><div class="sp-l"><b>${ttl}</b>${desc?`<small>${desc}</small>`:''}</div><div class="sp-c">${ctl}</div></div>`;
+ const sec=(ttl,sub,body)=>`<section><h2>${ttl}</h2>${sub?`<p class="sp-sub2">${sub}</p>`:''}<div class="sp-card"><div class="sp-in">${body}</div></div></section>`;
+ const head=(ttl,sub)=>`<h1>${ttl}</h1><p class="sp-sub">${sub}</p>`;
+ const file=(id,v,kind,ph)=>`<div class="sp-file"><input type="text" id="${id}" value="${esc(v)}" placeholder="${ph||''}"><button class="btn" type="button" data-pick="${id}" data-kind="${kind}">Chọn…</button></div>`;
+ const inp=(id,v,ph,type)=>`<input type="${type||'text'}" id="${id}" value="${esc(v)}" placeholder="${ph||''}">`;
+ const sel=(id,m,v)=>`<select id="${id}">${opt(m,v)}</select>`;
+ const sw=(id,on)=>`<div style="text-align:right"><label class="sp-sw"><input type="checkbox" id="${id}" ${on?'checked':''}><span></span></label></div>`;
+ const note=(txt,id)=>`<div class="sp-note"${id?` id="${id}"`:''}>${txt}</div>`;
+ const ip=c.inpaint||{},ts=c.typeset||{};
+ const tabs=[['general','⚙','Chung'],['pipeline','▦','Pipeline'],['tr','文','Dịch thuật'],['rd','Aa','Hiển thị chữ'],['adv','⛭','Nâng cao']];
+ const P={};
+ P.general=head('Chung','Ngôn ngữ dịch và thiết bị chạy model.')
+  +sec('Ngôn ngữ','Ngôn ngữ của truyện gốc. Ngôn ngữ dịch sang chọn ở tab Dịch thuật.',
+    row('Ngôn ngữ nguồn','',sel('sSource',{auto:'Tự động nhận diện',ja:'Nhật',ko:'Hàn',zh:'Trung',en:'Anh'},c.source)))
+  +sec('Thiết bị (CPU / GPU)','Chọn phần cứng để chạy các model PyTorch.',
+    note('Đang kiểm tra phần cứng…','gpuInfo')
+    +row('PyTorch chạy bằng','EasyOCR, manga-ocr, YOLO + CRAFT và RF-DETR.',sel('sDev',{auto:'Tự động (dùng GPU NVIDIA nếu có)',cpu:'Chỉ CPU'},c.device||'auto'))
+    +row('PyTorch CUDA','App sẽ đóng, cài PyTorch CUDA rồi tự mở lại.','<button class="btn" type="button" id="gpuBtn">Bật GPU NVIDIA (cài PyTorch CUDA)</button>','gpuRow')
+    +note('Kết hợp CPU + GPU: khi dịch online (Google/Edge), app tự chạy song song, GPU làm OCR trang sau trong lúc CPU dịch và vẽ trang trước. Với model GGUF, giảm “Số lớp đưa lên GPU” (tab Nâng cao) để chia model giữa GPU và CPU khi thiếu VRAM.'));
+ P.pipeline=head('Pipeline','Chọn model và tùy chọn dùng để xử lý từng trang.')
+  +sec('Tìm vùng chữ','Tìm chữ và bong bóng thoại trên trang.',
+    row('Chế độ','Chọn detector phù hợp với cấu hình máy.',sel('sDM',{both:'YOLO + CRAFT (dành cho máy yếu)',rfdetr:'RF-DETR-Seg 2XLarge (dành cho máy mạnh)'},c.detect_mode==='rfdetr'?'rfdetr':'both'))
+    +row('Model YOLO (.pt)','Chỉ dùng với YOLO + CRAFT. Để trống = tự tải.',file('sDet',c.detector,'pt',''),'detYoloOptions')
+    +note('RF-DETR-Seg 2XLarge tự tải trọng số từ Hugging Face ở lần chạy đầu. Khuyên dùng GPU NVIDIA CUDA; nếu thiếu VRAM, hãy chuyển về YOLO + CRAFT.','detRfNote'))
+  +sec('Nhận chữ (OCR)','Đọc chữ gốc bên trong các vùng đã tìm.',
+    row('Model thị giác nhanh','Chọn model chạy qua llama.cpp. GLM-OCR phù hợp máy 4GB VRAM; Qwen3-VL phù hợp máy từ 6GB VRAM. Bấm Lưu để tự tải model nếu chưa có hoặc khi đổi model.',`<div class="sp-file">${sel('oPreset',{'glm-ocr-0.9b':'GLM-OCR 0.9B (Máy yếu, 4GB VRAM)','qwen3vl-2b':'Qwen3-VL 2B (Máy mạnh, 6GB VRAM)'},o.gguf_preset||'qwen3vl-2b')}</div>`)
+    +row('Engine','',sel('oEng',{auto:'Tự động (manga-ocr + EasyOCR, tự nhận ngôn ngữ)','manga-ocr':'manga-ocr (tiếng Nhật)',easyocr:'EasyOCR (Nhật/Hàn/Trung/Anh, chọn ngôn ngữ tốt nhất)',gguf:'Model thị giác GGUF chạy GPU (Qwen3-VL 2B / GLM-OCR 0.9B)',vlm:'Model thị giác qua Ollama / LM Studio'},o.engine))
+    +`<div id="oManga">`+row('Model manga-ocr','HuggingFace id hoặc thư mục, để trống = mặc định. Chỉ dùng cho tiếng Nhật; chọn “JustANormalTinkerer/hayai-ocr” để thử hayai-ocr (0.1B, tự tải lần đầu).',inp('oMM',o.manga_model,'vd. JustANormalTinkerer/hayai-ocr').replace('<input ','<input list="mmlist" ')+`<datalist id="mmlist"><option value="kha-white/manga-ocr-base"><option value="JustANormalTinkerer/hayai-ocr"></datalist>`)+`</div>`
+    +`<div id="oGg">`+row('File model GGUF (VLM)','',file('oGp',o.gguf_path,'gguf','C:\\models\\qwen2.5-vl-7b-q4_k_m.gguf'))
+      +row('File mmproj','Bắt buộc với model thị giác.',file('oMp',o.gguf_mmproj,'gguf','C:\\models\\mmproj-....gguf'))
+      +row('Prompt OCR','Để trống = prompt mặc định theo model; GLM-OCR tự dùng lệnh OCR.',inp('oPr',o.prompt))+`</div>`
+    +`<div id="oVlm">`+row('Endpoint (kiểu OpenAI)','',inp('oEp',o.endpoint))
+      +row('Tên model','',inp('oMd',o.model).replace('<input ','<input list="mlist" '))
+      +row('API key','Nếu cần.',inp('oKey',o.key,'','password'))+`</div>`)
+  +sec('Xoá chữ gốc','Dựng lại nền tranh bên dưới chữ đã xoá.',
+    row('Tìm nét chữ cần xoá','',sel('inpMask',{ai:'Model AI nhận diện từng nét chữ — chính xác nhất',classic:'Cổ điển (ngưỡng sáng/tối — dễ sót chữ trên nền phức tạp)'},ip.mask||'ai'))
+    +row('Mở rộng vùng xoá (px, 0–8)','Tăng nếu còn sót viền chữ mờ.',inp('inpGrow',ip.grow??3))
+    +row('File model nét chữ (.onnx)','comictextdetector.pt.onnx. Để trống = app tự tải về thư mục models/.',file('inpSeg',ip.seg_model||'','onnx',''))
+    +row('Cách lấp chỗ đã xoá','',sel('inpEng',{auto:'Tự động (nền phẳng → tô màu, hoạ tiết → OpenCV, nền phức tạp → LaMa)',lama:'Luôn dùng model LaMa (manga) — cần PyTorch',opencv:'Chỉ OpenCV (nhanh, không cần PyTorch)'},ip.engine||'auto'))
+    +row('File model LaMa (.pt)','TorchScript, vd anime-manga-big-lama.pt. Để trống = app tự tải về thư mục models/.',file('inpMd',ip.model||'','pt',''))
+    +row('Tải sẵn model','Model tự tải ở lần dùng đầu nếu chưa có.','<div class="sp-file"><button class="btn" type="button" id="inpDl">Nét chữ (~95 MB)</button><button class="btn" type="button" id="inpDl2">LaMa (~200 MB)</button></div>'));
+ P.tr=head('Dịch thuật','Chọn model dịch và các tuỳ chọn cho bước dịch.')
+  +sec('Model dịch','Dịch chữ gốc sang ngôn ngữ đích.',
+    row('Model','Engine dùng để dịch.',sel('tEng',{google:'Google Translate (miễn phí, online)',edge:'Microsoft Edge Translator (miễn phí, online)',gcloud:'Google Cloud Translation API (chính thức, cần API key)',gguf:'Local AI: chọn file GGUF, chạy bằng GPU',llm:'LLM local qua Ollama / LM Studio',hf:'Model offline HuggingFace (NLLB, M2M100…)'},t.engine))
+    +row('Vision','Gửi ảnh trang cho LLM khi dịch để hiểu ngữ cảnh (ai đang nói, cảnh, giọng điệu). Cần model có thị giác; với GGUF cần thêm file mmproj ở phần Kết nối engine.',sw('tVis',!!t.vision),'','llmonly')
+    +row('Suy luận (Reasoning)','Dùng chế độ suy luận của model khi dịch, nếu model hỗ trợ.',sel('tRs',{default:'Mặc định (không gửi)',none:'Tắt',low:'Thấp',medium:'Vừa',high:'Cao'},t.reasoning||'default'),'','llmonly')
+    +row('Dịch sang','Chọn ngôn ngữ để dịch chữ sang.',sel('sTarget',S.targets,c.target))
+    +row('Chỉ dẫn bổ sung','Tuỳ chọn, viết bằng ngôn ngữ nào cũng được, ví dụ cách viết tên nhân vật hoặc giọng văn. Được thêm vào sau prompt hệ thống (chỉ áp dụng cho LLM / GGUF).',`<textarea id="tIns" rows="5">${esc(t.instructions||'')}</textarea>`,'','llmonly top'))
+    +row('Từ điển thuật ngữ','Mỗi dòng một thuật ngữ: gốc = dịch (ví dụ: Saotome-kun = Saotome-kun, onii-chan = anh trai). Dòng chỉ có gốc = giữ nguyên (tên riêng). Dòng bắt đầu bằng # là ghi chú. Áp dụng cho mọi engine: Google/Microsoft dùng tên giả để bảo vệ thuật ngữ, LLM/GGUF nhận qua chỉ dẫn.',`<textarea id="tGlo" rows="6" placeholder="Liam-sama = Liam-sama&#10;N-BASE&#10;# onii-chan = anh trai">${esc(t.glossary||'')}</textarea>`,'','top')
+  +`<div id="tConn">`+sec('Kết nối engine','Thiết lập riêng cho engine đang chọn.',
+    `<div id="tGg">`+row('File model GGUF dịch','Ví dụ Qwen2.5-7B / Gemma 3 / Llama 3.1 instruct. Chọn file .gguf rồi bấm Chạy, app tự tải llama.cpp và chạy bằng GPU.',file('tGp',t.gguf_path,'gguf','C:\\models\\qwen2.5-7b-instruct-q4_k_m.gguf'))
+      +row('File mmproj (tuỳ chọn)','Chỉ cần khi bật Vision với model GGUF có thị giác.',file('tGm',t.gguf_mmproj||'','gguf','C:\\models\\mmproj-....gguf'))+`</div>`
+    +`<div id="tLlm">`+row('Endpoint (kiểu OpenAI)','',inp('tEp',t.endpoint))
+      +row('Tên model','',inp('tMd',t.model).replace('<input ','<input list="mlist" '))
+      +row('API key','Nếu cần.',inp('tKey',t.key,'','password'))
+      +row('Danh sách model','Lấy từ endpoint ở trên.','<button class="btn" type="button" id="bList">Tải danh sách model</button>')+`</div>`
+    +`<div id="tGc">`+row('Google Cloud API key','Bản chính thức của Google (có hạn mức rõ ràng, miễn phí một phần mỗi tháng, vượt thì tính phí). Bật Cloud Translation API trong Google Cloud Console rồi tạo API key. Không chia sẻ key này cho ai.',inp('tGk',t.gcloud_key||'','','password'))+`</div>`
+    +`<div id="tHf">`+row('Model HuggingFace','id hoặc thư mục.',inp('tHfm',t.hf_model).replace('<input ','<input list="hflist" '))+`</div>`)+`</div>`;
+ P.rd=head('Hiển thị chữ','Cách chèn chữ đã dịch vào bong bóng.')
+  +sec('Chèn chữ vào bong bóng','',
+    row('Viết HOA toàn bộ','Giống chữ truyện tranh tiếng Anh.',sw('tsCaps',ts.caps!==false))
+    +row('Tự dò bong bóng','Ngắt dòng cân đối và co cỡ chữ cho vừa.',sw('tsFit',ts.fit!==false))
+    +row('Cỡ chữ (%)','50–100% so với cỡ tự động, nhỏ hơn = chữ thưa hơn.',inp('tsScale',ts.scale||100)))
+  +sec('Font','',row('Font chèn chữ (.ttf)','Để trống = tự chọn font có đủ dấu tiếng Việt.',file('sFont',c.font,'font','')));
+ P.adv=head('Nâng cao','Tùy chọn llama.cpp cho model GGUF (OCR và dịch).')
+  +sec('llama.cpp','Chỉ cần chọn file .gguf rồi bấm Chạy. App tự tải llama.cpp (bản Vulkan, khoảng 40MB, chỉ lần đầu) và chạy model bằng GPU.',
+    row('Bản llama.cpp','',sel('gBk',{vulkan:'Vulkan (mọi GPU: NVIDIA / AMD / Intel, nhẹ ~40MB)',cuda:'CUDA (chỉ NVIDIA, nhanh hơn chút, nặng ~600MB)'},g.backend||'vulkan'))
+    +row('File llama-server.exe','Để trống = dùng bản app tự tải.',file('gExe',g.exe,'exe',''))
+    +row('Số lớp đưa lên GPU','99 = toàn bộ; nhỏ hơn = chạy lai CPU + GPU.',inp('gNgl',g.ngl))
+    +row('Độ dài ngữ cảnh','',inp('gCtx',g.ctx))
+    +row('Cập nhật','','<button class="btn" type="button" id="dlBtn">Tải lại / cập nhật llama.cpp</button>')
+    +note('Đang kiểm tra…','lstat'));
+ $('#setpage').innerHTML=`<aside class="sp-side"><button class="sp-back" type="button" id="spBack"><i>←</i><span>Quay lại</span></button><div class="sp-cap">CÀI ĐẶT</div>${tabs.map(([k,ic,l])=>`<button class="sp-nav" type="button" data-tab="${k}"><i>${ic}</i><span>${l}</span></button>`).join('')}</aside>
+ <main class="sp-main"><div class="sp-head"><b>Cài đặt</b><div class="sp-act"><button class="btn" type="button" id="bTest">Kiểm tra dịch</button><button class="btn primary" type="button" id="bSave">Lưu</button></div></div>
+ <div class="sp-scroll"><div class="sp-col"><pre id="tres" hidden></pre>${tabs.map(([k])=>`<div class="sp-panel" data-p="${k}" hidden>${P[k]}</div>`).join('')}<datalist id="mlist"></datalist><datalist id="hflist"><option value="facebook/nllb-200-distilled-600M"><option value="facebook/nllb-200-distilled-1.3B"><option value="facebook/m2m100_418M"></datalist></div></div></main>`;
+ const tab=n=>{spTab=n;$$('#setpage .sp-nav').forEach(b=>b.classList.toggle('on',b.dataset.tab===n));$$('#setpage .sp-panel').forEach(p=>p.hidden=p.dataset.p!==n);$('#setpage .sp-scroll').scrollTop=0};
+ $$('#setpage .sp-nav').forEach(b=>b.onclick=()=>tab(b.dataset.tab));$('#spBack').onclick=closeSettings;
+ const hasCustomOcrFiles=!!(o.gguf_path||o.gguf_mmproj);
+ $('#oGg').dataset.preset=o.gguf_preset||(hasCustomOcrFiles?'':$('#oPreset').value);
+ $('#oPreset').addEventListener('change',()=>{$('#oGg').dataset.preset=$('#oPreset').value});
+ $('#oGp').addEventListener('input',()=>{$('#oGg').dataset.preset=''});
+ $('#oMp').addEventListener('input',()=>{$('#oGg').dataset.preset=''});
+ const vis=()=>{const oe=$('#oEng').value,te=$('#tEng').value;$('#oManga').hidden=!['manga-ocr','auto'].includes(oe);$('#oGg').hidden=oe!=='gguf';$('#oVlm').hidden=oe!=='vlm';$('#tGg').hidden=te!=='gguf';$('#tLlm').hidden=te!=='llm';$('#tHf').hidden=te!=='hf';$('#tGc').hidden=te!=='gcloud';$('#tConn').hidden=['google','edge'].includes(te);$$('#setpage .llmonly').forEach(e=>e.hidden=!(te==='llm'||te==='gguf'))};
+ const detectorVis=()=>{const rf=$('#sDM').value==='rfdetr';$('#detYoloOptions').hidden=rf;$('#detRfNote').hidden=!rf};
+ $('#sDM').onchange=detectorVis;$('#oEng').onchange=$('#tEng').onchange=vis;vis();detectorVis();$('#gpuRow').hidden=true;$('#setpage').hidden=false;tab(runTest===true?'tr':spTab);
+ $$('[data-pick]').forEach(b=>b.onclick=async()=>{try{const r=await J('/api/pick?kind='+b.dataset.kind);if(r.path){$('#'+b.dataset.pick).value=r.path;if(['oGp','oMp'].includes(b.dataset.pick))$('#oGg').dataset.preset=''}else if(r.error)toast(r.error,1)}catch(e){toast(e.message,1)}});
+ const collect=()=>({target:$('#sTarget').value,source:$('#sSource').value,detect_mode:$('#sDM').value,device:$('#sDev').value,detector:$('#sDet').value.trim(),font:$('#sFont').value.trim(),inpaint:{engine:$('#inpEng').value,model:$('#inpMd').value.trim(),mask:$('#inpMask').value,seg_model:$('#inpSeg').value.trim(),grow:Math.max(0,Math.min(8,parseInt($('#inpGrow').value)||0))},typeset:{caps:$('#tsCaps').checked,fit:$('#tsFit').checked,scale:Math.max(50,Math.min(100,parseInt($('#tsScale').value)||100))},
+  gguf:{exe:$('#gExe').value.trim(),ngl:parseInt($('#gNgl').value)||99,ctx:parseInt($('#gCtx').value)||4096,backend:$('#gBk').value},
+  ocr:{engine:$('#oEng').value,manga_model:$('#oMM').value.trim(),endpoint:$('#oEp').value.trim(),model:$('#oMd').value.trim(),key:$('#oKey').value,gguf_path:$('#oGp').value.trim(),gguf_mmproj:$('#oMp').value.trim(),gguf_preset:$('#oGg').dataset.preset||'',prompt:$('#oPr').value.trim()},
+  tr:{engine:$('#tEng').value,endpoint:$('#tEp').value.trim(),model:$('#tMd').value.trim(),key:$('#tKey').value,hf_model:$('#tHfm').value.trim(),gcloud_key:$('#tGk').value.trim(),gguf_path:$('#tGp').value.trim(),gguf_mmproj:$('#tGm').value.trim(),vision:$('#tVis').checked,reasoning:$('#tRs').value,instructions:$('#tIns').value.trim(),glossary:$('#tGlo').value}});
+ const save=async()=>{const oldEngine=S.cfg.tr.engine,old=JSON.stringify([S.cfg.typeset||{},S.cfg.inpaint||{}]);S.cfg=await J('/api/settings',collect());renderModel();if(oldEngine==='gguf'&&S.cfg.tr.engine!=='gguf')toast('Đã chuyển engine; model GGUF dịch đã được unload nếu đang chạy');if(old!==JSON.stringify([S.cfg.typeset||{},S.cfg.inpaint||{}])&&S.pages.some(p=>p.has)){try{await J('/api/rerender',{})}catch(e){}}};
+ J('/api/gpu').then(g=>{const e=$('#gpuInfo');if(!e)return;const nv=g.nvidia.join('; '),ad=g.adapters.join('; ');
+  if(g.cuda)e.textContent=`✔ PyTorch đang dùng GPU: ${g.cuda_name||nv} (torch ${g.torch}).`;
+  else if(nv){e.textContent=`⚠ Có GPU NVIDIA (${nv}) nhưng PyTorch hiện chỉ chạy CPU (torch ${g.torch}), nên EasyOCR / manga-ocr / YOLO + CRAFT / RF-DETR đang dùng CPU. Bấm nút bên dưới để cài bản CUDA (app tự đóng rồi mở lại).`;$('#gpuRow').hidden=false}
+  else e.textContent=`GPU phát hiện: ${ad||'không rõ'}. PyTorch trên Windows chỉ tăng tốc bằng GPU NVIDIA; với AMD / Intel hãy dùng model OCR thị giác (Qwen3-VL 2B / GLM-OCR 0.9B) ở mục Nhận chữ (OCR) trong tab Pipeline, chạy được trên mọi GPU qua Vulkan.`}).catch(()=>{});
+ $('#gpuBtn').onclick=async()=>{const b=$('#gpuBtn');if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Bấm lần nữa để xác nhận: app sẽ đóng, cài PyTorch CUDA (2-3 GB) rồi tự mở lại';return}
+  try{await save();await J('/api/gpu/enable',{});b.textContent='Đang đóng app để cài đặt…'}catch(e){toast(e.message,1)}};
+ const dlModel=what=>async()=>{try{await save();await J('/api/inpaint/download',{what});closeSettings();toast('Đang tải model, xem tiến độ ở thanh trạng thái phía dưới');poll()}catch(e){toast(e.message,1)}};
+ $('#inpDl').onclick=dlModel('seg');$('#inpDl2').onclick=dlModel('lama');
+ const lst=async()=>{try{const r=await J('/api/llama/status');$('#lstat').textContent=r.exe?'Đã tìm thấy llama-server: '+r.exe:'Chưa có llama.cpp: app sẽ tự tải khi bạn bấm Lưu hoặc Chạy.'}catch(e){}};lst();
+ const dl=async bk=>{try{await save();await J('/api/llama/download',{backend:bk});closeSettings();toast('Đang tải llama.cpp, xem tiến độ ở thanh trạng thái phía dưới');poll()}catch(e){toast(e.message,1)}};
+ $('#dlBtn').onclick=()=>dl($('#gBk').value);
+ $('#bSave').onclick=async()=>{const preset=$('#oGg').dataset.preset||'';const previous=S.cfg.ocr||{};const needsOcrDownload=!!preset&&(preset!==previous.gguf_preset||!previous.gguf_path||!previous.gguf_mmproj);try{await save();if(needsOcrDownload){await J('/api/ocr/download',{preset});closeSettings();toast('Đang tải model OCR đã chọn, xem tiến độ ở thanh trạng thái phía dưới');poll();return}closeSettings();toast('Đã lưu cài đặt');try{if((await J('/api/job')).busy)poll()}catch(e){}}catch(e){toast(e.message,1)}};
+ $('#bList').onclick=async()=>{const ep=$('#tEp').value,key=$('#tKey').value;
+  try{const r=await J('/api/llm/models?endpoint='+encodeURIComponent(ep)+'&key='+encodeURIComponent(key));$('#mlist').innerHTML=r.models.map(m=>`<option value="${esc(m)}">`).join('');toast(`Tìm thấy ${r.models.length} model, bấm vào ô Tên model để chọn`)}catch(e){toast('Không lấy được danh sách: '+e.message,1)}};
+ const test=async()=>{await save();const pr=$('#tres');pr.hidden=false;pr.textContent='Đang kiểm tra… (với GGUF, lần đầu phải nạp model vào GPU nên chờ một lúc)';$('#setpage .sp-scroll').scrollTop=0;try{pr.textContent=(await J('/api/test',{})).text}catch(e){pr.textContent='LỖI: '+e.message}lst()};
+ $('#bTest').onclick=test;if(runTest===true)test()}
+$('#modal').onclick=e=>{if(e.target.id==='modal')$('#modal').classList.remove('show')};
+$('#impDirBtn').onclick=$('#dirBtn').onclick=importFolder;$('#sortBtn').onclick=sortPages;$('#stopBtn').onclick=()=>{J('/api/cancel',{});toast('Đang dừng sau trang hiện tại…')};
+$('#fontBtn').onclick=()=>openFonts();
+/* ---------- batch ---------- */
+function openBatch(){const n=S.pages.length;if(!n)return toast('Chưa có trang nào, hãy nhập ảnh hoặc thư mục trước',1);const cp=Math.max(1,S.pages.findIndex(p=>p.id===S.cur)+1),todo=S.pages.filter(p=>!p.has).length;
+ $('#dlg').innerHTML=`<h3>Dịch hàng loạt</h3><label>Phạm vi</label><select id="bScope"><option value="all">Tất cả ${n} trang</option><option value="todo" ${todo&&todo<n?'selected':''}>Chỉ các trang chưa dịch (${todo})</option><option value="from">Từ trang đang chọn (${cp}) đến hết</option><option value="range">Từ trang … đến trang …</option></select>
+ <div class="row" id="bRange" hidden><div><label>Từ trang</label><input type="text" id="bFrom" value="1"></div><div><label>Đến trang</label><input type="text" id="bTo" value="${n}"></div></div>
+ <label><input type="checkbox" id="bKeep" checked> Giữ nội dung đã sửa tay (chỉ OCR / dịch phần còn thiếu)</label>
+ <label><input type="checkbox" id="bExp" checked> Tự xuất ảnh khi xong (thư mục output, giữ nguyên cấu trúc thư mục truyện)</label>
+ <div class="small">Có thể bấm “Dừng” ở thanh trạng thái bất cứ lúc nào, các trang đã xong vẫn được giữ. Font đang dùng: ${S.cfg.font?esc(S.cfg.font.split(/[\\/]/).pop()):'Tự động'} (đổi ở nút Font).</div>
+ <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" id="bbC" style="flex:0 0 auto">Hủy</button><button class="btn primary" id="bbG" style="flex:0 0 auto">Bắt đầu</button></div>`;
+ $('#modal').classList.add('show');$('#bScope').onchange=()=>$('#bRange').hidden=$('#bScope').value!=='range';$('#bScope').onchange();$('#bbC').onclick=()=>$('#modal').classList.remove('show');
+ $('#bbG').onclick=()=>{const v=$('#bScope').value;let ps=S.pages;if(v==='todo')ps=ps.filter(p=>!p.has);else if(v==='from')ps=ps.slice(cp-1);else if(v==='range'){const a=Math.max(1,parseInt($('#bFrom').value)||1),b=Math.min(n,parseInt($('#bTo').value)||n);ps=ps.slice(a-1,b)}
+  if(!ps.length)return toast('Không có trang nào trong phạm vi này',1);$('#modal').classList.remove('show');runJob(ps.map(p=>p.id),$('#bKeep').checked,false,$('#bExp').checked);toast(`Bắt đầu dịch ${ps.length} trang…`)}}
+/* ---------- font picker ---------- */
+async function pickFont(path){try{S.cfg=await J('/api/settings',{font:path});renderModel();if(S.pages.some(p=>p.has)){await J('/api/rerender',{});poll()}else toast('Đã chọn font')}catch(e){toast(e.message,1)}}
+async function openFonts(){$('#dlg').innerHTML=`<h3>Chọn font chèn chữ</h3><div class="small">Chọn trước khi dịch. Nếu đổi sau khi dịch xong, các trang đã dịch được vẽ lại ngay. Font “thiếu dấu” sẽ tự bị thay bằng font khác khi gặp chữ có dấu.</div>
+ <input type="text" id="fQ" placeholder="Tìm font…" style="margin-top:8px"><label><input type="checkbox" id="fOk" checked> Chỉ hiện font hiển thị đủ dấu</label><div id="fList"><div class="mut">Đang quét font…</div></div>
+ <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" id="fFile" style="flex:0 0 auto">Chọn file font khác…</button><button class="btn" id="fClose" style="flex:0 0 auto">Đóng</button></div>`;$('#modal').classList.add('show');
+ $('#fClose').onclick=()=>$('#modal').classList.remove('show');
+ $('#fFile').onclick=async()=>{try{const r=await J('/api/pick?kind=font');if(r.path){$('#modal').classList.remove('show');pickFont(r.path)}else if(r.error)toast(r.error,1)}catch(e){toast(e.message,1)}};
+ let list=[];try{list=(await J('/api/fonts?target='+S.cfg.target)).fonts}catch(e){$('#fList').innerHTML='<div class="mut">Không quét được font: '+esc(e.message)+'</div>';return}
+ const draw=()=>{const q=$('#fQ').value.toLowerCase(),ok=$('#fOk').checked,cp=S.cfg.font||'';
+  const rows=list.filter(f=>(!ok||f.ok)&&f.name.toLowerCase().includes(q)).map(f=>`<div class="frow ${f.path===cp?'on':''}" data-p="${esc(f.path)}"><img loading="lazy" src="/api/fontpreview?path=${encodeURIComponent(f.path)}&target=${S.cfg.target}"><span>${esc(f.name)}${f.ok?'':' (thiếu dấu)'}</span></div>`).join('');
+  $('#fList').innerHTML=`<div class="frow ${cp?'':'on'}" data-p=""><span style="font-size:13px;color:var(--tx)">Tự động (khuyên dùng): tự chọn font đủ dấu cho từng bản dịch</span></div>`+rows;
+  $$('#fList .frow').forEach(r=>r.onclick=()=>{$('#modal').classList.remove('show');pickFont(r.dataset.p)})};
+ $('#fQ').oninput=$('#fOk').onchange=draw;draw()}
+init();
+</script></body></html>
